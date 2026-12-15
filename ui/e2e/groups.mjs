@@ -1,29 +1,35 @@
 // The specs `run-isolated.mjs` runs, and how it groups them (JOB-213).
 // `affected.mjs` selects from `isolated`, so a spec that is not listed here
 // is never picked by the preflight.
-//
-// Not listed, because they fail on this controller today and need their own
-// setup: chat-dismiss, chat-responsiveness, home-sections, run-links and
-// trace-session. attachments and chat need a real agent. Add one here when its
-// setup is part of `run-isolated.mjs`.
 
-// Run together on one controller.
-export const shared = [
-  'ticket-menu.spec.js',
-  'message-headers.spec.js',
-  'embeds.spec.js',
+// Mocked /api/live specs: touch no controller state, safe at full parallelism.
+export const mocked = [
   'timeline.spec.js',
+  'trace-detail.spec.js',
+  'trace-whole.spec.js',
+];
+
+// Live controller specs safe to run concurrently on one controller.
+export const shared = [
+  'desk.spec.js',
+  'embeds.spec.js',
+  'live.spec.js',
+  'message-headers.spec.js',
+  'search.spec.js',
+  'shell.spec.js',
+  'ticket-menu.spec.js',
+  'title-links.spec.js',
+  'trace-axis.spec.js',
   'turn-phase.spec.js',
 ];
 
-// The trace, search and layout specs. `run-isolated.mjs trace` runs them on a
-// controller of their own, as a second CI step: on one controller with the
-// others, pool-controls and turn-phase's mobile cases timed out on RPCs.
+// Alias for `run-isolated.mjs trace`.
 export const trace = [
   'desk.spec.js',
   'live.spec.js',
   'search.spec.js',
   'shell.spec.js',
+  'timeline.spec.js',
   'title-links.spec.js',
   'trace-axis.spec.js',
   'trace-detail.spec.js',
@@ -37,6 +43,5 @@ export const poolControls = ['pool-controls.spec.js'];
 export const reload = ['embed-reload.spec.js'];
 
 // What `run-isolated.mjs` runs with no arguments.
-export const defaults = [...shared, ...poolControls, ...reload];
-
-export const isolated = [...shared, ...trace, ...poolControls, ...reload];
+export const isolated = [...mocked, ...shared, ...poolControls, ...reload];
+export const defaults = isolated;

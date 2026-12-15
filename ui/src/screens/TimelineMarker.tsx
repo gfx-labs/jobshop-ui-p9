@@ -32,16 +32,16 @@ export function MarkerPanel({
   const author = comment?.author || marker.actor;
   const last = row.markers.length - 1;
   return (
-    <section className="tl-marker-panel" aria-label="Marker detail">
-      <div className="tag">
-        <h3>{markerKinds[marker.kind] || marker.kind}</h3>
+    <section aria-label="Marker detail">
+      <div className="tag gap-x-4u">
+        <h3 className="m-0 text-[length:inherit]">{markerKinds[marker.kind] || marker.kind}</h3>
         <span className="muted" title={row.id}>
           {parseTitle(row.title).text || row.kind}
         </span>
         <span className="muted">
           {index + 1} of {row.markers.length}
         </span>
-        <div className="push-right tl-marker-steps">
+        <div className="push-right flex gap-1u">
           <button aria-label="Previous marker" disabled={index <= 0} onClick={() => onStep(index - 1)}>
             prev
           </button>
@@ -53,7 +53,7 @@ export function MarkerPanel({
           </button>
         </div>
       </div>
-      <div className="tl-marker-body">
+      <div className="py-3u px-page wrap-anywhere [&_p]:mt-0 [&_p]:mb-2u">
         <p className="muted">
           {author && <b>{author}</b>}
           {author && ' · '}
@@ -84,7 +84,7 @@ export function MarkerPanel({
         {marker.comment && !comment && (
           <p className="muted">{thread ? 'The full text is no longer available.' : 'loading the full text…'}</p>
         )}
-        {diff !== undefined && <pre className="tl-marker-raw">{JSON.stringify(diff, null, 2)}</pre>}
+        {diff !== undefined && <pre className="max-h-[240px] overflow-auto">{JSON.stringify(diff, null, 2)}</pre>}
       </div>
     </section>
   );

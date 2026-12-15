@@ -29,18 +29,31 @@ export function SessionViewer({ id, onClose }: { id: string; onClose: () => void
   }, [onClose]);
 
   return (
-    <section className="session-viewer" aria-label="Read-only session">
-      <div className="tag">
+    <section
+      className="min-w-0 h-[70dvh] min-h-[320px] flex flex-col border-0 bg-paper [.lower-popup_&]:h-full [.lower-popup_&]:min-h-0"
+      aria-label="Read-only session"
+    >
+      <div className="tag flex-wrap shrink-0">
         <span>session</span>
-        <output className={'chat-state' + (connection === 'connected' && activity === 'working' ? ' working' : '')}>
+        <output
+          className={
+            'chat-state ml-auto text-small' +
+            (connection === 'connected' && activity === 'working' ? ' text-ink bg-hi' : '')
+          }
+        >
           read only · {connection === 'connected' ? activity : connection}
         </output>
         <button ref={closeButton} className="push-right" onClick={onClose}>
           dismiss ×
         </button>
       </div>
-      <div className="session-identity mono">{id}</div>
-      <div className="session-output" ref={setViewport} aria-live="polite" aria-label="Session transcript">
+      <div className="p-3u text-small wrap-anywhere border-b border-rule font-mono">{id}</div>
+      <div
+        className="session-output flex-1 overflow-auto min-h-0 p-page"
+        ref={setViewport}
+        aria-live="polite"
+        aria-label="Session transcript"
+      >
         {error && (
           <p className="error" role="alert">
             {error}

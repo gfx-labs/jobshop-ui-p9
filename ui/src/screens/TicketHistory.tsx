@@ -74,28 +74,31 @@ export function TicketHistory({
     return { title, step, summary, refs, turns };
   }
   return (
-    <div className="ticket-history">
-      <ol className="rows">
+    <div className="ticket-history mt-3u mb-0 mx-0">
+      <ol className="rows list-none border-l border-column ml-2u pl-4u">
         {entries.toReversed().map((entry) => {
           const event = describe(entry);
           return (
-            <li key={entry.seq}>
-              <div className="history-heading">
+            <li
+              key={entry.seq}
+              className="relative py-3u px-2u border-b border-rule before:content-[''] before:absolute before:left-[-16px] before:top-[17px] before:w-[7px] before:h-[7px] before:border before:border-column before:bg-paper"
+            >
+              <div className="flex flex-wrap gap-y-2u gap-x-page">
                 <b>{event.title}</b>
-                {event.step && <span className="history-step">step: {event.step}</span>}
+                {event.step && <span className="bg-tag py-0 px-2u">step: {event.step}</span>}
                 <time className="muted" dateTime={entry.at}>
                   {new Date(entry.at).toLocaleString()}
                 </time>
               </div>
-              {event.summary && <Markdown className="history-summary markdown" text={event.summary} inline />}
+              {event.summary && <Markdown className="my-2u mx-0 markdown" text={event.summary} inline />}
               {event.turns && (
-                <p className="muted history-turns">
+                <p className="muted">
                   {event.turns.count} turn{event.turns.count === 1 ? '' : 's'}, {durationLabel(event.turns.active)} in
                   turns
                 </p>
               )}
               {event.refs.length > 0 && (
-                <div className="history-references">
+                <div className="flex flex-wrap items-baseline gap-y-2u gap-x-3u">
                   {event.refs.map((id) =>
                     isSession(id) ? (
                       <button key={id} title={id} onClick={() => onWatch(id)}>
@@ -109,7 +112,7 @@ export function TicketHistory({
                   )}
                 </div>
               )}
-              <div className="history-footer">
+              <div className="flex flex-wrap items-baseline gap-y-2u gap-x-3u text-small mt-2u">
                 <span className="muted">by {entry.actor}</span>
                 {isSession(entry.actor) && (
                   <button title={entry.actor} onClick={() => onWatch(entry.actor)}>
@@ -117,9 +120,9 @@ export function TicketHistory({
                   </button>
                 )}
                 {entry.diff != null && Object.keys(entry.diff as object).length > 0 && (
-                  <details className="history-raw">
+                  <details className="history-raw min-w-0 max-w-full">
                     <summary>details</summary>
-                    <pre>{JSON.stringify(entry.diff, null, 2)}</pre>
+                    <pre className="max-h-[240px] overflow-auto">{JSON.stringify(entry.diff, null, 2)}</pre>
                   </details>
                 )}
               </div>

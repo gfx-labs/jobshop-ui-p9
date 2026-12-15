@@ -11,7 +11,7 @@ permissions:
 jobs:
   e2e:
     needs: ui
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -60,7 +60,7 @@ jobs:
           path: ui/test-results
           if-no-files-found: ignore
   ui:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: ui

@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 
 // Config reload with an embed open (JOB-151). Rewrites jobshop.yaml of an
 // isolated controller, so it runs only when EMBED_ROOT names that root and
-// EMBED_JOBSHOP its binary (docs/verify/desk-embeds.md). Never point it at a
+// EMBED_JOBSHOP its binary. Never point it at a
 // live instance.
 const root = process.env.EMBED_ROOT;
 const bin = process.env.EMBED_JOBSHOP || 'jobshop';

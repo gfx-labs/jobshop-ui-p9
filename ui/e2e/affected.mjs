@@ -32,9 +32,8 @@ const everything = [
   /^ui\/public\//,
   /^ui\/e2e\/(groups|run-isolated|embed-fixture|prefix-proxy|trace-view)\.m?js$/,
   /^ui\/e2e\/fixtures\//,
-  // The API Desk talks to and the client for it.
+  // The API client.
   /^packages\/jobshop-client\//,
-  /^pkg\/transport\/desk\/(?!dist\/)/,
 ];
 
 const trace = [
@@ -54,7 +53,7 @@ const titles = ['title-links.spec.js', 'ticket-menu.spec.js', 'timeline.spec.js'
 export const rules = [
   [/^ui\/src\/screens\/(Timeline|TimelineMarker|TraceScreen|TraceSearch|TicketDetails|TicketEvents|TicketHistory)\.tsx$/, [...trace, 'message-headers.spec.js', 'turn-phase.spec.js']],
   [/^ui\/src\/lib\/(trace|timeline|history|detail|search)\.ts$/, [...trace, 'message-headers.spec.js', 'turn-phase.spec.js']],
-  [/^ui\/src\/screens\/(Chat|Transcript|SessionViewer)\.tsx$/, [...chat, 'timeline.spec.js']],
+  [/^ui\/src\/screens\/(Chat|ChatDialogs|Transcript|SessionViewer)\.tsx$/, [...chat, 'timeline.spec.js']],
   [/^ui\/src\/lib\/(session|useSessionFrames|activity|attachments|push)\.ts$/, [...chat, 'timeline.spec.js']],
   [/^ui\/src\/state\/chatBridge\.ts$/, chat],
   [/^ui\/src\/screens\/Home\.tsx$/, ['desk.spec.js', 'shell.spec.js', 'ticket-menu.spec.js', 'title-links.spec.js', 'live.spec.js']],
@@ -63,15 +62,13 @@ export const rules = [
   [/^ui\/src\/components\/PoolControls\.tsx$/, ['pool-controls.spec.js']],
   [/^ui\/src\/screens\/System\.tsx$/, ['pool-controls.spec.js', 'embed-reload.spec.js', 'shell.spec.js', 'desk.spec.js']],
   [/^ui\/src\/(components\/TicketMenu\.tsx|state\/ticketMenu\.ts)$/, ['ticket-menu.spec.js', 'shell.spec.js']],
-  [/^ui\/(src\/components\/(TitleAction|TitleText|Markdown)\.tsx|kit\/(titles|markdown|links)\.js)$/, [...titles, ...chat]],
+  [/^ui\/src\/(components\/(TitleAction|TitleText|Markdown)\.tsx|lib\/(titles|markdown|links)\.ts)$/, [...titles, ...chat]],
   [/^ui\/src\/screens\/(Learn|HookAudit)\.tsx$/, ['desk.spec.js', 'shell.spec.js']],
   [/^ui\/src\/lib\/learn\.ts$/, ['desk.spec.js', 'shell.spec.js']],
   // Unit tests and type-only files run no browser.
-  [/^ui\/(src|kit)\/.*\.test\.(ts|js)$/, []],
+  [/^ui\/src\/.*\.test\.ts$/, []],
   [/^ui\/e2e\/(?<spec>[^/]+\.spec\.js)$/, 'self'],
-  // Scripts that only produce screenshots.
-  [/^ui\/e2e\/[^/]*(shots|affected)[^/]*\.mjs$/, []],
-  [/^ui\/perf\//, []],
+  [/^ui\/e2e\/affected(\.test)?\.mjs$/, []],
 ];
 
 // Specs `file` touches, in groups.isolated order. Not a Desk file: none.
@@ -84,7 +81,7 @@ export function specsFor(file) {
     return isolated.filter((s) => specs.includes(s));
   }
   // An unmapped ui source file: be safe, not quiet.
-  if (/^ui\/(src|kit|e2e)\//.test(file)) return [...isolated];
+  if (/^ui\/(src|e2e)\//.test(file)) return [...isolated];
   return [];
 }
 

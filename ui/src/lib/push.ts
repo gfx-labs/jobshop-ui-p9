@@ -8,12 +8,9 @@ import { get, post, api } from './api.ts';
 export type PushState = 'unsupported' | 'off' | 'on' | 'denied' | 'unavailable';
 
 export const pushStateAtom = atom<PushState>('off');
-export const pushErrorAtom = atom('');
 
 const store = () => getDefaultStore();
 const setState = (state: PushState) => store().set(pushStateAtom, state);
-const setError = (error: string) => store().set(pushErrorAtom, error);
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
@@ -52,8 +49,8 @@ export function initPush(): Promise<void> {
       setState(sub ? 'on' : 'off');
       // Re-send so Desk has it even if its state file was reset.
       if (sub) await post('api/push/subscribe', sub.toJSON()).catch(() => {});
-    } catch (e) {
-      setError(message(e));
+    } catch {
+      setState('unavailable');
     }
   })();
   return ready;
@@ -61,7 +58,6 @@ export function initPush(): Promise<void> {
 
 export async function enablePush() {
   await initPush();
-  setError('');
   try {
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') {
@@ -73,14 +69,13 @@ export async function enablePush() {
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(k) });
     await post('api/push/subscribe', sub.toJSON());
     setState('on');
-  } catch (e) {
-    setError(message(e));
+  } catch {
+    setState('off');
   }
 }
 
 export async function disablePush() {
   await initPush();
-  setError('');
   try {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
@@ -89,7 +84,7 @@ export async function disablePush() {
       await sub.unsubscribe();
     }
     setState('off');
-  } catch (e) {
-    setError(message(e));
+  } catch {
+    /* keep current state */
   }
 }

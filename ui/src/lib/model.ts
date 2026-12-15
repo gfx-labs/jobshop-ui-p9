@@ -113,12 +113,6 @@ export function flights(runs: RunResult[], threshold = 3 * 3600000, now = Date.n
   return rows;
 }
 
-export function refOf(t: Ticket) {
-  const f = (t.fields as Record<string, any>) || {};
-  const m = (t.meta as Record<string, any>) || {};
-  return f.vars?.issue || m.linear?.issue || t.id;
-}
-
 // flightsOf keeps one Flight per run while the run and the minute are
 // unchanged, so memoized rows skip work when an unrelated run updates.
 const flightCache = new Map<string, { run: RunResult; now: number; list: Flight[] }>();

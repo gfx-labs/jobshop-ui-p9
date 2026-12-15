@@ -15,5 +15,5 @@
     "noUncheckedSideEffectImports": false,
     "types": ["vite/client"]
   },
-  "include": ["src", "kit/markdown.js", "vite.config.ts"]
+  "include": ["src", "vite.config.ts"]
 }

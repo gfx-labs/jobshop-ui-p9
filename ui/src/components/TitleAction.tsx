@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react';
-import { parseTitle } from '../../kit/titles.js';
+import { parseTitle } from '../lib/titles.ts';
 import { TitleText } from './TitleText.tsx';
 
 // A ticket or run title that is also the row's action (JOB-135).

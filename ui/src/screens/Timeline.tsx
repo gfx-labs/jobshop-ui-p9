@@ -1,7 +1,7 @@
 import { useAtom, useSetAtom } from 'jotai';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HolderInfo, TimelineResult, TimelineRow, TimelineSegment } from '../../../packages/jobshop-client/rpc.js';
-import { parseTitle } from '../../kit/titles.js';
+import { parseTitle } from '../lib/titles.ts';
 import { StatusLetter } from '../components/StatusLetter.tsx';
 import { setParams } from '../lib/route.ts';
 import { markAtom, segmentChoiceAtom } from '../state/ui.ts';

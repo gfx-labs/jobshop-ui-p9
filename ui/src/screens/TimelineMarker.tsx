@@ -1,5 +1,5 @@
 import type { ShowResult, TimelineRow } from '../../../packages/jobshop-client/rpc.js';
-import { parseTitle } from '../../kit/titles.js';
+import { parseTitle } from '../lib/titles.ts';
 import { Markdown } from '../components/Markdown.tsx';
 import { markerKinds } from '../lib/timeline.ts';
 import { exactLabel, fullLabel, linkLabel } from '../lib/trace.ts';

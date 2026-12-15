@@ -26,7 +26,7 @@ test('every spec the table names is one run-isolated runs', () => {
 });
 
 test('every Desk source file has a rule, not the run-everything default', () => {
-  for (const file of [...sources('src'), ...sources('kit'), ...sources('e2e')]) {
+  for (const file of [...sources('src'), ...sources('e2e')]) {
     assert.ok(mapped(file), `${file}: add it to the table in e2e/affected.mjs`);
   }
 });
@@ -42,10 +42,10 @@ test('a sample diff selects the specs for what it touches', () => {
   assert.ok(!graph.includes('pool-controls.spec.js'));
 });
 
-test('shared code and the Desk API run everything; other files and unit tests run nothing', () => {
+test('shared code and the client run everything; other files and unit tests run nothing', () => {
   assert.deepEqual(affected(['ui/src/app.css']), isolated);
-  assert.deepEqual(affected(['pkg/transport/desk/server.go']), isolated);
+  assert.deepEqual(affected(['packages/jobshop-client/index.js']), isolated);
   assert.deepEqual(affected(['ui/src/lib/unknown-new-file.ts']), isolated);
-  assert.deepEqual(affected(['docs/notes/x.md', 'pkg/control/pass.go', 'pkg/transport/desk/dist/x.js']), []);
+  assert.deepEqual(affected(['README.md', 'docs/desk-design.md']), []);
   assert.deepEqual(specsFor('ui/src/lib/route.test.ts'), []);
 });

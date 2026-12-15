@@ -18,13 +18,12 @@ buildNpmPackage {
       ../ui/vite.config.ts
       ../ui/tsconfig.json
       ../ui/src
-      ../ui/kit
       ../ui/public
       ../packages/jobshop-client
     ];
   };
   sourceRoot = "source/ui";
-  npmDepsHash = "sha256-S1xv+UoTjJFSrmHSiN8HYWL+U77neUzh7SK9L8Ei/zs=";
+  npmDepsHash = "sha256-3SDJUndIHn5UbCRS2Nzt/YGI40N67FImFErca1FCZFM=";
   npmBuildFlags = [
     "--"
     "--outDir"

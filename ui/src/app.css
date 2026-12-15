@@ -272,25 +272,6 @@ table {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-.embed-screen {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-}
-.embed-frame {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  border: 0;
-  background: var(--paper);
-}
-.embed-note {
-  margin: 0;
-  padding: 2px var(--control-inset);
-  font-size: var(--font-size-small);
-  border-top: 1px solid var(--rule);
-}
 .status {
   white-space: nowrap;
 }
@@ -420,140 +401,10 @@ td pre {
   background: transparent;
   border: 0;
 }
-.chat-picker-button {
-  flex: 1;
-  padding-inline: 0;
-  min-width: 0;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-  text-align: left;
-}
-/* Base UI positions the popup (JOB-150); these are the boxes themselves. */
-.chat-picker {
-  display: flex;
-  flex-direction: column;
-  width: min(380px, calc(100vw - 16px));
-  max-height: var(--available-height, 70dvh);
-  margin: 0;
-  padding: 0;
-  color: inherit;
-  background: var(--paper);
-  border: 1px solid var(--column);
-  overflow: hidden;
-}
-.chat-picker-search {
-  padding: var(--rail-inset);
-}
-.chat-picker-search input {
-  width: 100%;
-}
-.chat-picker-filter {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0 8px 5px;
-  border-bottom: 1px solid var(--rule);
-}
-.chat-picker-filter span {
-  margin-left: auto;
-  font-size: 12px;
-}
-.chat-toolbar {
-  gap: 6px;
-  font-size: var(--font-size-compact);
-  padding-inline: var(--rail-inset);
-}
-.chat-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-}
-.chat-state {
-  margin-left: auto;
-  font-size: 12px;
-}
-.new-chat-draft {
-  border: 1px solid var(--column);
-  padding: 10px;
-  background: var(--hi);
-}
-.new-chat-draft > div {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-.new-chat-draft strong {
-  flex: 1;
-  overflow-wrap: anywhere;
-}
-.new-chat-draft button {
-  flex-shrink: 0;
-}
-.new-chat-draft p {
-  margin-bottom: 0;
-}
-.chat-archive {
-  overflow: auto;
-  min-height: 0;
-  flex-shrink: 1;
-  border-bottom: 1px solid var(--column);
-}
-.chat-archive table {
-  table-layout: fixed;
-}
-.chat-archive th,
-.chat-archive td {
-  padding: 5px 10px;
-  border-bottom: 1px solid var(--rule);
-  overflow-wrap: anywhere;
-}
-.chat-archive th:nth-child(2) {
-  width: 92px;
-}
-.chat-archive th:last-child {
-  width: 90px;
-}
-.chat-archive td:first-child {
-  padding: 0;
-}
-.chat-archive button {
-  display: block;
-  width: 100%;
-  padding: 5px 10px;
-  overflow-wrap: anywhere;
-}
-.chat-archive > p {
-  padding: 0 10px;
-}
 .chat-tag {
   font-size: var(--font-size-compact);
   gap: var(--control-inset);
   padding-inline: var(--rail-inset);
-}
-.new-chat-popover {
-  margin: 0;
-  width: min(320px, calc(100vw - 2 * var(--space-3)));
-  padding: var(--space-2);
-  font-size: var(--font-size-compact);
-  border: 1px solid var(--column);
-  background: var(--paper);
-  color: inherit;
-}
-.new-chat-popover form {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.new-chat-popover input {
-  min-width: 0;
-  flex: 1;
-  width: 0;
-  padding: var(--space-1) var(--space-2);
-}
-.new-chat-popover input,
-.new-chat-popover button {
-  min-height: var(--control-height);
 }
 .transcript {
   flex: 1;
@@ -567,7 +418,6 @@ td pre {
   padding: var(--space-2) var(--space-2) var(--space-1);
   white-space: pre-wrap;
 }
-.chat-state.working { color: var(--ink); background: var(--hi); }
 .virtual-transcript { position: relative; width: 100%; overflow-anchor: none; }
 .transcript-row { position: absolute; top: 0; left: 0; width: 100%; display: flow-root; }
 .history-loader { height: 28px; display: flex; align-items: center; gap: 4px; overflow: hidden; white-space: nowrap; font-size: 12px; }
@@ -623,19 +473,6 @@ td pre {
 @media (pointer: coarse) {
   .transcript-row > .tool > summary { padding-block: var(--space-2); }
 }
-.ticket-history ol { padding-left: 20px; }
-.ticket-history li { padding: 8px var(--space-2); border-bottom: 1px solid var(--rule); }
-.history-heading { display: flex; flex-wrap: wrap; gap: 4px 10px; }
-.history-step { background: var(--tag); padding: 0 var(--space-2); }
-.ticket-history { margin: var(--space-5) 0; }
-.ticket-history > ol { list-style: none; border-left: 1px solid var(--column); margin-left: var(--space-2); padding-left: var(--space-4); }
-.ticket-history li { position: relative; }
-.ticket-history li::before { content: ''; position: absolute; left: -16px; top: 17px; width: 7px; height: 7px; border: 1px solid var(--column); background: var(--paper); }
-.history-summary { margin: var(--space-2) 0; }
-.history-references, .history-footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); }
-.history-footer { font-size: var(--font-size-small); margin-top: var(--space-2); }
-.history-raw { min-width: 0; max-width: 100%; }
-.history-raw pre { max-height: 240px; overflow: auto; }
 .composer {
   padding: 6px var(--rail-inset);
   border-top: 1px solid var(--column);
@@ -668,26 +505,6 @@ td pre {
   background: var(--hi);
   margin-right: 4px;
 }
-.trace-layout { min-width: 0; }
-/* The TL page (#1183): the chart, then one lower area for the selection. The
-   area is below the chart in the flow, so the chart is the same size with or
-   without a session. The tab bar is the area's first row and sticks to the
-   top of the page while a long panel scrolls under it. */
-.lower-bar { position: sticky; top: 0; z-index: 3; column-gap: var(--space-4); flex-wrap: nowrap; border-top: 1px solid var(--column); }
-.lower-bar > .detail-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; min-width: 0; }
-.lower-who { min-width: 0; margin: 0 0 0 auto; font-size: inherit; font-weight: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lower-who a { color: inherit; }
-.lower .detail-panel { padding-top: 0; }
-.lower .session-viewer { height: 70dvh; min-height: 320px; border: 0; }
-.lower .tl-marker-panel { border-top: 0; }
-.lower .tl-marker-body { max-height: none; overflow: visible; }
-/* The popup is the area on a phone: a full-screen sheet over the page. The
-   chart is still mounted under it, so closing returns to where it was. */
-.lower-popup { position: fixed; z-index: 20; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; background: var(--paper); color: inherit; }
-.lower-popup > .tag { flex: none; }
-.lower-popup-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.lower-popup .lower-bar { top: 0; }
-.lower-popup .session-viewer { height: 100%; position: static; box-shadow: none; }
 /* Proportionate search: the field grows to a readable width, not the bar,
    and shrinks before the bar wraps. */
 .trace-search-bar { flex-wrap: nowrap; }
@@ -698,21 +515,6 @@ td pre {
 /* Fields in a tag bar match its buttons: one line plus the button padding. */
 .tag input, .tag select { height: calc(1em * var(--line-height) + 2 * var(--space-1)); padding-block: 0; }
 .tag select { background: var(--paper); border: 1px solid var(--column); padding-inline: var(--space-1); min-width: 0; }
-.trace-search-results { border-bottom: 1px solid var(--column); }
-.trace-search-results .table-scroll { max-height: 40dvh; overflow: auto; }
-.trace-search-results p,
-.trace-search-hint { margin: var(--page-inset); }
-.trace-search-results .tag span { min-width: 0; overflow-wrap: anywhere; }
-.inspector { padding: var(--page-inset); min-width: 0; }
-.inspector { border-top: 1px solid var(--column); }
-.ticket-overview h2 { margin-bottom: 0; }
-.ticket-overview h2 small { display: block; margin-top: var(--space-2); font-size: var(--font-size-small); font-weight: normal; }
-.ticket-parent { display: flex; align-items: baseline; gap: var(--space-3); padding-bottom: var(--space-3); border-bottom: 1px solid var(--rule); }
-.relationship-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--space-4); margin: var(--space-5) 0; }
-.relationship-group { min-width: 0; border-top: 1px solid var(--column); }
-.relationship-group h3 { margin: var(--space-3) 0; font-size: var(--font-size-body); }
-.relationship-group ul { list-style: none; margin: 0; padding: 0; }
-.relationship-group li { display: flex; align-items: baseline; gap: var(--space-3); padding: var(--space-2); }
 .ticket-status[data-status] { text-align: center; min-width: 1.7ch; font-weight: bold; background: var(--tag); }
 span.ticket-status { display: inline-block; }
 .ticket-status[data-status="open"] { color: var(--status-open); }
@@ -729,24 +531,16 @@ span.ticket-status { display: inline-block; }
   .ref-col { display: table-cell; }
   .ref-stack { display: none; }
 }
-.session-viewer { min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; border-left: 1px solid var(--column); border-top: 1px solid var(--column); background: var(--paper); }
-.session-viewer .tag { flex-wrap: wrap; flex-shrink: 0; }
-.session-identity { padding: var(--space-3); font-size: var(--font-size-small); overflow-wrap: anywhere; border-bottom: 1px solid var(--rule); }
-.session-output { flex: 1; overflow: auto; min-height: 0; padding: var(--page-inset); }
 .controller-context, .raw-prompt { margin: var(--space-3) 0; padding: var(--space-2) var(--space-3); border-left: 2px solid var(--column); color: var(--muted); }
 .raw-prompt { border-left-color: var(--rule); }
 .controller-context pre, .raw-prompt pre { max-height: 320px; overflow: auto; }
 .controller-context .markdown { max-height: 320px; overflow: auto; }
-.ticket-links { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; }
 .graph-heading > .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .graph-controls { flex-shrink: 0; }
 .graph-heading h2 { margin: 0; font-size: inherit; }
 .graph-controls { display: flex; align-items: center; gap: var(--space-1); }
 .graph-controls output { min-width: 4ch; text-align: center; }
 output.block { display: block; margin: 6px 0; }
-.ticket-links a, .relation-ticket { overflow-wrap: anywhere; }
-.relation-ticket { text-align: left; white-space: normal; }
-.ticket-comment { border-left: 1px solid var(--rule); padding-left: 10px; }
 .phone-nav {
   display: none;
 }
@@ -905,14 +699,6 @@ output.block { display: block; margin: 6px 0; }
   .compose-line textarea {
     min-height: 54px;
   }
-  .trace-layout {
-    display: block;
-  }
-  .lower-bar { flex-wrap: wrap; }
-  .inspector {
-    border-left: 0;
-    border-top: 1px solid var(--column);
-  }
   .keyboard .phone-nav {
     display: none;
   }
@@ -924,21 +710,10 @@ output.block { display: block; margin: 6px 0; }
   .chat-tag {
     font-size: 13px;
   }
-  .chat-picker-button,
-  .chat-archive button {
-    min-height: 40px;
-  }
   .inflight .tag input {
     width: 100px;
   }
 }
-.attachment-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; }
-.attachment-actions button, .chat-actions button { padding: 4px 0; }
-.chat-attachments { display: flex; flex-wrap: wrap; gap: 6px; max-height: 180px; overflow: auto; padding: 4px 0; margin: 0; list-style: none; }
-.chat-attachments li { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 6px; border: 1px solid var(--column); }
-.chat-attachments li span { overflow-wrap: anywhere; min-width: 0; font-size: 12px; }
-.chat-attachments small { display: block; color: var(--muted); font-size: 11px; }
-.chat-attachments img { width: 48px; height: 48px; object-fit: contain; }
 .ticket-label { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; white-space: normal; overflow-wrap: anywhere; }
 .ticket-status { width: 1ch; white-space: nowrap; vertical-align: top; }
 /* Timeline (#1103): one bar per ticket on a shared time axis. Colors are the
@@ -1012,13 +787,6 @@ span.tl-fold { display: inline-block; }
 /* Several markers on one pixel run: a flat block, still above the bars. */
 .tl-marker[data-count] { top: 0; width: 10px; height: 4px; margin-left: -5px; border: 0; background: var(--ink); }
 .tl-marker[data-count]:hover { background: var(--status-running); }
-.tl-marker-panel { border-top: 1px solid var(--column); }
-.tl-marker-panel > .tag h3 { margin: 0; font-size: inherit; }
-.tl-marker-panel .tag { column-gap: var(--space-4); }
-.tl-marker-steps { display: flex; gap: var(--space-1); }
-.tl-marker-body { max-height: min(40dvh, 360px); overflow: auto; overscroll-behavior: contain; padding: var(--space-3) var(--page-inset); overflow-wrap: anywhere; }
-.tl-marker-body p { margin: 0 0 var(--space-2); }
-.tl-marker-raw { max-height: 240px; overflow: auto; }
 .tl-nowline { position: absolute; top: 0; bottom: 0; border-left: 2px dashed var(--status-running); pointer-events: none; z-index: 1; }
 .tl-arrows { position: absolute; top: 0; pointer-events: none; z-index: 1; overflow: visible; }
 .tl-arrow { fill: none; stroke: var(--ink); stroke-width: 1.5; }
@@ -1030,58 +798,12 @@ span.tl-fold { display: inline-block; }
 .tl-arrow[data-shape="wait"] { stroke: var(--status-running); stroke-dasharray: 2 4; }
 .tl-arrow[data-shape="wait"][data-state="met"] { stroke: var(--status-closed); }
 .tl-arrow[data-shape="wait"][data-state="invalidated"] { stroke: var(--warn); }
-.tl-turns { margin: var(--space-1) 0 0 var(--space-5); }
-.tl-turns ol { margin: 0; padding-left: var(--space-5); }
 .tl-end-sample { display: inline-block; width: 0; height: 12px; margin: 0 var(--space-2) -2px 5px; border-right: 3px solid var(--tl-done); }
 .tl-end-sample[data-resolution="failed"], .tl-end-sample[data-resolution="cancelled"] { border-right-color: var(--tl-retry); }
-/* The trace detail pane (JOB-185): a summary, what the ticket is doing now,
-   and the detail behind tabs. */
-.inspector { overflow-wrap: anywhere; }
-.summary-kind { margin-top: var(--space-2); }
-.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: var(--space-2) var(--space-4); margin: var(--space-3) 0; }
-.facts > div { min-width: 0; }
-.facts dt { font-size: var(--font-size-small); }
-.facts dd { margin: 0; }
-.facts dd button { padding-inline: 0; }
-.time-by-state { margin: var(--space-3) 0; }
-.time-bar { display: flex; height: 10px; border: 1px solid var(--column); }
-.time-bar .tl-swatch { height: 100%; width: auto; min-width: 2px; border: 0; flex-basis: 0; }
-.time-by-state ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-2) 0 0; padding: 0; list-style: none; font-size: var(--font-size-small); }
-.summary-note { font-size: var(--font-size-small); }
-.now-block { display: flex; gap: var(--space-4); align-items: baseline; margin: var(--space-3) 0; padding: var(--space-2) var(--space-3); border-left: 3px solid var(--column); background: var(--row-alt); }
-.now-block p { margin: 0; }
-.now-block[data-kind="turn"] { border-left-color: var(--tl-working); }
-.now-block[data-kind="human"] { border-left-color: var(--tl-human); }
-.now-block[data-kind="lost"] { border-left-color: var(--warn); }
-.now-block[data-kind="waiting"] { border-left-color: var(--tl-waiting); }
-.now-block[data-kind="closed"] { border-left-color: var(--tl-done); }
-.now-label { flex: none; font-size: var(--font-size-small); text-transform: none; color: var(--muted); min-width: 4ch; }
-.now-block [data-live="lost"] { color: var(--warn); }
-.wait-list { margin: var(--space-2) 0 0; padding-left: var(--space-5); font-size: var(--font-size-small); }
-.detail-tabs { gap: var(--space-2); margin-top: var(--space-3); }
-.detail-tabs button { padding-block: var(--space-1); }
-.detail-panel { padding-top: var(--space-3); min-width: 0; }
-.events-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); font-size: var(--font-size-small); }
 .events { list-style: none; margin: var(--space-3) 0 0; padding: 0 0 0 var(--space-4); border-left: 1px solid var(--column); margin-left: var(--space-2); }
 .events > li { position: relative; padding: var(--space-3) var(--space-2); border-bottom: 1px solid var(--rule); }
 .events > li::before { content: ''; position: absolute; left: -17px; top: 17px; width: 7px; height: 7px; border: 1px solid var(--column); background: var(--paper); }
 .events > li[data-kind="segment"]::before { background: var(--column); }
-.event-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
-.event-when, .event-links { margin: var(--space-1) 0 0; font-size: var(--font-size-small); }
-.event-head [data-live="lost"] { color: var(--warn); font-weight: bold; }
-.ticket-events .ticket-history { margin: var(--space-3) 0 0; }
-.io section { margin-bottom: var(--space-4); }
-.io h3 { margin: 0 0 var(--space-2); font-size: var(--font-size-body); }
-.pairs { margin: 0; }
-.pairs > div { display: grid; grid-template-columns: minmax(8ch, 22%) minmax(0, 1fr); gap: var(--space-3); padding: var(--space-2); border-bottom: 1px solid var(--rule); }
-.pairs dt, .pairs dd { margin: 0; min-width: 0; }
-.pairs pre { max-height: 240px; overflow: auto; }
-.raw-json { max-height: 60dvh; overflow: auto; }
-.relation-took { font-size: var(--font-size-small); }
-@media (max-width: 760px) {
-  .now-block { flex-direction: column; gap: 0; }
-  .pairs > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
-}
 @media (max-width: 760px) {
   .tl-scroll { max-height: 56dvh; }
   .ticket-timeline > .graph-heading { flex-wrap: wrap; }

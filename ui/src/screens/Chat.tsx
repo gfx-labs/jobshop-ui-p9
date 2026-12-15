@@ -367,8 +367,8 @@ export function Chat({ onHide }: { onHide: () => void }) {
         </button>
       </div>
       {active && !creating && (
-        <div className="tag chat-toolbar" role="toolbar" aria-label="Chat actions">
-          <div className="chat-actions">
+        <div className="tag gap-[6px] text-compact px-rail" role="toolbar" aria-label="Chat actions">
+          <div className="flex flex-wrap gap-4u [&>button]:py-2u [&>button]:px-0">
             <button disabled={sending} onClick={() => void manage('rename')}>
               rename
             </button>
@@ -418,21 +418,21 @@ export function Chat({ onHide }: { onHide: () => void }) {
               journal
             </button>
           </div>
-          <output className={'chat-state' + (activity === 'working' ? ' working' : '')}>
+          <output className={'chat-state ml-auto text-small' + (activity === 'working' ? ' text-ink bg-hi' : '')}>
             {active.state === 'archived' ? 'archived' : connection === 'reconnecting' ? 'reconnecting' : activity}
           </output>
         </div>
       )}
       <div className="transcript" ref={setTranscript} aria-live="polite" aria-label="Chat transcript">
         {creating ? (
-          <section className="new-chat-draft" aria-label="New chat draft">
-            <div>
-              <strong>new chat: {name}</strong>
-              <button disabled={sending} onClick={dismissDraft} aria-label="Dismiss new chat">
+          <section className="border border-column p-page bg-hi" aria-label="New chat draft">
+            <div className="flex items-baseline gap-3u">
+              <strong className="flex-1 wrap-anywhere">new chat: {name}</strong>
+              <button className="shrink-0" disabled={sending} onClick={dismissDraft} aria-label="Dismiss new chat">
                 dismiss ×
               </button>
             </div>
-            <p>Your first message will create this chat. Nothing has been sent yet.</p>
+            <p className="mb-0">Your first message will create this chat. Nothing has been sent yet.</p>
           </section>
         ) : (
           <>
@@ -488,7 +488,7 @@ export function Chat({ onHide }: { onHide: () => void }) {
             void addFiles(files);
           }}
         />
-        <div className="attachment-actions">
+        <div className="flex flex-wrap items-center gap-x-4u gap-y-2u text-small [&>button]:py-2u [&>button]:px-0">
           <button
             type="button"
             title="Attach images or text files"
@@ -507,13 +507,21 @@ export function Chat({ onHide }: { onHide: () => void }) {
           </button>
         </div>
         {attachments.length > 0 && (
-          <ul className="chat-attachments" aria-label="Message attachments">
+          <ul
+            className="flex flex-wrap gap-[6px] max-h-[180px] overflow-auto py-2u px-0 m-0 list-none"
+            aria-label="Message attachments"
+          >
             {attachments.map((item, i) => (
-              <li key={item.preview || item.file.name + i}>
-                {item.preview && <img src={item.preview} alt={item.file.name} />}
-                <span>
+              <li
+                key={item.preview || item.file.name + i}
+                className="flex items-center gap-[6px] max-w-full py-2u px-[6px] border border-column"
+              >
+                {item.preview && (
+                  <img className="w-[48px] h-[48px] object-contain" src={item.preview} alt={item.file.name} />
+                )}
+                <span className="wrap-anywhere min-w-0 text-small">
                   {item.file.name}
-                  <small>
+                  <small className="block text-muted text-[11px]">
                     {Math.max(1, Math.ceil(item.file.size / 1024))} KiB · {item.preview ? 'image' : 'read on demand'}
                   </small>
                 </span>

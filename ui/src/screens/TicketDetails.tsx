@@ -156,7 +156,7 @@ export function TicketDetails({
     <>
       <StatusLetter ticket={other} />
       <TitleAction
-        className="relation-ticket ticket-label"
+        className="relation-ticket ticket-label text-left whitespace-normal wrap-anywhere"
         title={other.title}
         fallback={other.id}
         tip={other.id}
@@ -168,7 +168,7 @@ export function TicketDetails({
   );
 
   const actions = (
-    <div className="ticket-links">
+    <div className="ticket-links flex flex-wrap gap-y-3u gap-x-5u items-baseline [&_a]:wrap-anywhere">
       <TicketMenuButton target={menuTarget(ticket)} />
       {ticket.kind === 'session' && (
         <button className="watch-session" onClick={() => onWatch(ticket.id)}>
@@ -184,7 +184,7 @@ export function TicketDetails({
     <>
       {ticket.parent_id && (
         <div
-          className="ticket-parent"
+          className="ticket-parent flex items-baseline gap-3u pb-3u border-b border-rule"
           ref={ticketMenuRef(parent ? menuTarget(parent) : menuTarget({ id: ticket.parent_id }))}
         >
           <span className="muted">child of</span>
@@ -200,12 +200,14 @@ export function TicketDetails({
           )}
         </div>
       )}
-      <header className="ticket-overview" ref={ticketMenuRef(menuTarget(ticket))}>
-        <h2>
+      <header ref={ticketMenuRef(menuTarget(ticket))}>
+        <h2 className="mb-0">
           <StatusLetter ticket={ticket} /> <TitleText title={ticket.title} fallback={ticket.id} />
-          {ticket.title && <small className="mono muted">{ticket.id}</small>}
+          {ticket.title && (
+            <small className="block mt-2u text-small font-normal font-mono text-muted">{ticket.id}</small>
+          )}
         </h2>
-        <p className="summary-kind">
+        <p className="mt-2u">
           {ticket.kind}
           {ticket.pool ? ' · ' + ticket.pool : ''}
           {step ? ' · step ' + step : ''}
@@ -213,7 +215,10 @@ export function TicketDetails({
         </p>
       </header>
 
-      <dl className="facts" aria-label="Summary">
+      <dl
+        className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,150px),1fr))] gap-y-2u gap-x-4u my-3u mx-0"
+        aria-label="Summary"
+      >
         <Fact name="started">
           <time dateTime={ticket.created_at} title={exactLabel(ticket.created_at)}>
             {fullLabel(ticket.created_at)}
@@ -270,13 +275,16 @@ export function TicketDetails({
         ))}
       </dl>
       {sum.shares.length > 0 && sum.took > 0 && (
-        <div className="time-by-state" aria-label="Time by state">
-          <div className="time-bar" aria-hidden="true">
+        <div className="my-3u mx-0" aria-label="Time by state">
+          <div
+            className="flex h-[10px] border border-column [&_.tl-swatch]:h-full [&_.tl-swatch]:w-auto [&_.tl-swatch]:min-w-[2px] [&_.tl-swatch]:border-0 [&_.tl-swatch]:basis-0"
+            aria-hidden="true"
+          >
             {sum.shares.map((s) => (
               <span key={s.key} className="tl-swatch" data-state={s.swatch} style={{ flexGrow: s.ms }} />
             ))}
           </div>
-          <ul className="muted">
+          <ul className="flex flex-wrap gap-y-1u gap-x-4u mt-2u mb-0 mx-0 p-0 list-none text-small text-muted">
             {sum.shares.map((s) => (
               <li key={s.key}>
                 <span className="tl-swatch" data-state={s.swatch} aria-hidden="true" /> {s.label} {durationLabel(s.ms)}
@@ -286,13 +294,13 @@ export function TicketDetails({
         </div>
       )}
       {sum.bare ? (
-        <p className="muted summary-note">
+        <p className="summary-note text-muted text-small">
           This ticket is not on the timeline, so only its own fields are summarized. Time by state and attempts are left
           out.
         </p>
       ) : (
         sum.partial && (
-          <p className="muted summary-note">
+          <p className="summary-note text-muted text-small">
             Part of this ticket's history is not kept, so its time by state and attempts cover only what is.
           </p>
         )
@@ -303,11 +311,20 @@ export function TicketDetails({
   );
 
   const nowBlock = (
-    <section className="now-block" data-kind={current.kind} aria-label={open ? 'Now' : 'How it ended'}>
-      <span className="now-label">{open ? 'now' : 'ended'}</span>
+    <section
+      className="flex gap-4u items-baseline my-3u mx-0 py-2u px-3u border-l-[3px] border-l-column bg-row-alt max-[760px]:flex-col max-[760px]:gap-0 data-[kind=turn]:border-l-[var(--tl-working)] data-[kind=human]:border-l-[var(--tl-human)] data-[kind=lost]:border-l-warn data-[kind=waiting]:border-l-[var(--tl-waiting)] data-[kind=closed]:border-l-[var(--tl-done)] [&_p]:m-0"
+      data-kind={current.kind}
+      aria-label={open ? 'Now' : 'How it ended'}
+    >
+      <span className="flex-none text-small text-muted min-w-[4ch]">{open ? 'now' : 'ended'}</span>
       <div>
         <p>
-          <b data-live={current.kind === 'lost' ? 'lost' : undefined}>{current.text}</b>
+          <b
+            className={current.kind === 'lost' ? 'text-warn' : undefined}
+            data-live={current.kind === 'lost' ? 'lost' : undefined}
+          >
+            {current.text}
+          </b>
           {current.since !== undefined && open && (
             <span className="muted">
               {' '}
@@ -338,9 +355,9 @@ export function TicketDetails({
   );
 
   return (
-    <div className="inspector lower" aria-label="Ticket details">
-      <div className="tag lower-bar">
-        <div className="detail-tabs" role="tablist" aria-label="Ticket detail">
+    <div className="inspector p-page min-w-0 border-t border-column wrap-anywhere" aria-label="Ticket details">
+      <div className="tag sticky top-0 z-3 gap-x-4u flex-nowrap border-t border-column max-[599px]:flex-wrap">
+        <div className="flex flex-wrap gap-2u m-0 min-w-0 [&_button]:py-1u" role="tablist" aria-label="Ticket detail">
           {tabs.map(([id, label]) => (
             <button
               key={id}
@@ -356,12 +373,15 @@ export function TicketDetails({
             </button>
           ))}
         </div>
-        <h2 className="lower-who" title={ticket.id}>
+        <h2
+          className="lower-who min-w-0 ml-auto my-0 mr-0 text-[length:inherit] font-normal truncate [&_a]:text-inherit"
+          title={ticket.id}
+        >
           <StatusLetter ticket={ticket} /> <TitleText title={ticket.title} fallback={ticket.id} />
           {ticket.title && <small className="mono muted"> {ticket.id}</small>}
         </h2>
       </div>
-      <div id="detail-panel" role="tabpanel" aria-labelledby={'detail-tab-' + tab} className="detail-panel">
+      <div id="detail-panel" role="tabpanel" aria-labelledby={'detail-tab-' + tab} className="pt-0 min-w-0">
         {tab === 'marker' && row && markAt >= 0 && (
           <MarkerPanel
             row={row}
@@ -392,18 +412,25 @@ export function TicketDetails({
         )}
         {tab === 'io' && <InputResult io={io} />}
         {tab === 'relations' && (
-          <div className="relationship-groups" aria-label="Ticket relationships">
+          <div
+            className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4u my-5u mx-0"
+            aria-label="Ticket relationships"
+          >
             {groups.length === 0 && <p className="muted">No related tickets in this trace.</p>}
             {groups.map(({ kind, nodes }) => (
-              <section className="relationship-group" aria-label={kind} key={kind}>
-                <h3>
+              <section className="min-w-0 border-t border-column" aria-label={kind} key={kind}>
+                <h3 className="my-3u mx-0 text-body">
                   {kind} <span className="muted">{nodes.length}</span>
                 </h3>
-                <ul className="rows">
+                <ul className="rows list-none m-0 p-0">
                   {nodes.map((other) => (
-                    <li key={other.id} ref={ticketMenuRef(menuTarget(other))}>
+                    <li
+                      key={other.id}
+                      className="flex items-baseline gap-3u p-2u"
+                      ref={ticketMenuRef(menuTarget(other))}
+                    >
                       {link(other)}
-                      <span className="muted relation-took">{nodeDuration(other, now)}</span>
+                      <span className="text-muted text-small">{nodeDuration(other, now)}</span>
                       <TicketMenuButton target={menuTarget(other)} />
                     </li>
                   ))}
@@ -415,7 +442,7 @@ export function TicketDetails({
         {tab === 'body' && <Markdown text={ticket.body || ''} />}
         {tab === 'comments' &&
           unmarked.map((comment) => (
-            <article className="ticket-comment" key={comment.id}>
+            <article className="ticket-comment border-l border-rule pl-page" key={comment.id}>
               <p className="muted">
                 {comment.author} ·{' '}
                 <time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString()}</time>
@@ -429,7 +456,9 @@ export function TicketDetails({
               fields and meta of {ticket.id}, revision {ticket.revision}. created{' '}
               {new Date(ticket.created_at).toLocaleString()}, updated {new Date(ticket.updated_at).toLocaleString()}.
             </p>
-            <pre className="raw-json">{JSON.stringify({ fields: ticket.fields, meta: ticket.meta }, null, 2)}</pre>
+            <pre className="max-h-[60dvh] overflow-auto">
+              {JSON.stringify({ fields: ticket.fields, meta: ticket.meta }, null, 2)}
+            </pre>
           </>
         )}
       </div>
@@ -439,9 +468,9 @@ export function TicketDetails({
 
 function Fact({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div>
-      <dt className="muted">{name}</dt>
-      <dd>{children}</dd>
+    <div className="min-w-0">
+      <dt className="text-small text-muted">{name}</dt>
+      <dd className="m-0 [&_button]:px-0">{children}</dd>
     </div>
   );
 }
@@ -468,7 +497,7 @@ function liveSummary(row: TimelineRow | undefined, id: string, session?: HolderI
 
 function InputResult({ io }: { io: { inputs: KV[]; result: KV[] } }) {
   return (
-    <div className="io">
+    <div>
       <Pairs title="input" rows={io.inputs} />
       <Pairs title="result" rows={io.result} />
     </div>
@@ -477,20 +506,23 @@ function InputResult({ io }: { io: { inputs: KV[]; result: KV[] } }) {
 
 function Pairs({ title, rows }: { title: string; rows: KV[] }) {
   return (
-    <section aria-label={title}>
-      <h3>{title}</h3>
+    <section className="mb-4u" aria-label={title}>
+      <h3 className="mt-0 mb-2u mx-0 text-body">{title}</h3>
       {rows.length === 0 ? (
         <p className="muted">{title === 'result' ? 'No result yet.' : 'No input recorded.'}</p>
       ) : (
-        <dl className="pairs">
+        <dl className="m-0">
           {rows.map((row) => (
-            <div key={row.key}>
-              <dt className="mono muted">{row.key}</dt>
-              <dd>
+            <div
+              key={row.key}
+              className="grid grid-cols-[minmax(8ch,22%)_minmax(0,1fr)] gap-3u p-2u border-b border-rule max-[760px]:grid-cols-[minmax(0,1fr)] max-[760px]:gap-0"
+            >
+              <dt className="m-0 min-w-0 font-mono text-muted">{row.key}</dt>
+              <dd className="m-0 min-w-0">
                 {row.long ? (
                   <details>
                     <summary>{preview(row.value)}</summary>
-                    <pre>{row.value}</pre>
+                    <pre className="max-h-[240px] overflow-auto">{row.value}</pre>
                   </details>
                 ) : (
                   row.value

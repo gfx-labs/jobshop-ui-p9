@@ -33,6 +33,17 @@ jobs:
         run: node e2e/affected.mjs --files ui/src/screens/Chat.tsx | grep -x message-headers.spec.js
       - run: npm run build
 
+  nix:
+    runs-on: talos-metal-gfx-public-small
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+      - uses: Mic92/hestia@v3
+        with:
+          upstream-cache-filter: true
+          read-only: ${{ github.event_name == 'pull_request' }}
+      - run: nix build --no-link
+
   e2e:
     runs-on: talos-metal-gfx-public
     steps:

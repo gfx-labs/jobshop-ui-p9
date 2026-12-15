@@ -77,7 +77,7 @@ function Frame({ embed }: { embed: EmbedView }) {
   const where = origin(embed.url);
   const allowed = allowedOrigins().includes(where);
   return (
-    <div className="embed-screen">
+    <div className="flex flex-col h-full min-h-0">
       <div className="tag">
         <span className="mono">/embed/{embed.id}</span>
         <a href={embed.url} target="_blank" rel="noopener noreferrer">
@@ -90,7 +90,7 @@ function Frame({ embed }: { embed: EmbedView }) {
         // permissions change, so an old app never stays under new settings.
         <iframe
           key={[embed.id, embed.url, embed.sandbox, embed.allow].join('\n')}
-          className="embed-frame"
+          className="embed-frame flex-1 min-h-0 w-full border-0 bg-paper"
           title={`${embed.label} (embedded app)`}
           src={embed.url}
           sandbox={embed.sandbox}
@@ -105,7 +105,7 @@ function Frame({ embed }: { embed: EmbedView }) {
           </p>
         </div>
       )}
-      <p className="embed-note muted">
+      <p className="m-0 py-1u px-inset text-small border-t border-rule text-muted">
         A blank frame can mean the app refuses to be framed or needs its own sign-in. Desk cannot tell, so use open
         externally.
       </p>

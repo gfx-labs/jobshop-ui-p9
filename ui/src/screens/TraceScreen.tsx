@@ -75,7 +75,7 @@ export function Trace() {
         }}
       />
       {trace?.graph && (
-        <div className="trace-layout">
+        <div className="min-w-0 max-[599px]:block">
           {trace.timeline ? (
             <Timeline
               timeline={trace.timeline}
@@ -93,8 +93,12 @@ export function Trace() {
             </section>
           )}
           {popped ? (
-            <dialog open className="lower-popup" aria-label="Selected item">
-              <div className="tag">
+            <dialog
+              open
+              className="lower-popup fixed z-20 inset-0 w-full h-full max-w-none max-h-none m-0 p-0 border-0 flex flex-col bg-paper text-inherit"
+              aria-label="Selected item"
+            >
+              <div className="tag flex-none">
                 <span className="mono muted">{id}</span>
                 <button
                   ref={close}
@@ -105,7 +109,7 @@ export function Trace() {
                   close ×
                 </button>
               </div>
-              <div className="lower-popup-body">{lower}</div>
+              <div className="flex-1 min-h-0 overflow-auto overscroll-contain">{lower}</div>
             </dialog>
           ) : (
             // A phone shows the area inline only when the chart has nothing to press.

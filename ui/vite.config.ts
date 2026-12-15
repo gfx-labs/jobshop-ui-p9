@@ -12,6 +12,20 @@ export default defineConfig({
     // No inline scripts or styles: the CSP is script-src 'self'.
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
+    rolldownOptions: {
+      output: {
+        // Split stable dependencies so app edits keep vendor chunks cached and
+        // every chunk stays under Vite's size warning limit.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules\/(react|react-dom|scheduler)\//, priority: 20 },
+            { name: 'base-ui', test: /node_modules\/(@base-ui|@floating-ui)\//, priority: 15 },
+            { name: 'markdown', test: /node_modules\/(marked|dompurify)\//, priority: 10 },
+            { name: 'vendor', test: /node_modules\//, priority: 5 },
+          ],
+        },
+      },
+    },
   },
   server: {
     // Desk compares Origin with Host for writes, so preserve the browser host.

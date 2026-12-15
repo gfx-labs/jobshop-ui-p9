@@ -20,7 +20,7 @@ const web = /^https?:\/\//;
 export function WaitList({ waits, onTrace }: { waits: TimelineWait[]; onTrace: (ref: string) => void }) {
   if (!waits.length) return null;
   return (
-    <ul className="wait-list">
+    <ul className="mt-2u mb-0 mx-0 pl-5u text-small">
       {waits.map((w, j) => (
         <li key={j}>
           {w.target ? (
@@ -45,7 +45,7 @@ export function WaitList({ waits, onTrace }: { waits: TimelineWait[]; onTrace: (
 function TurnList({ seg, now }: { seg: TimelineSegment; now: number }) {
   const totals = turnTotals(seg, now);
   return (
-    <details className="tl-turns">
+    <details className="tl-turns mt-1u mb-0 ml-5u mr-0 [&_ol]:m-0 [&_ol]:pl-5u">
       <summary>
         {totals?.count} turn{totals?.count === 1 ? '' : 's'}
       </summary>
@@ -104,8 +104,8 @@ export function TicketEvents({
   }, [chosen, showRaw]);
 
   return (
-    <div className="ticket-events">
-      <div className="events-bar">
+    <div>
+      <div className="flex flex-wrap items-baseline gap-y-2u gap-x-4u text-small">
         {row ? (
           <label>
             <input type="checkbox" checked={raw} onChange={(e) => setRaw(e.target.checked)} /> every history row
@@ -165,18 +165,21 @@ function Entry({
       const session = s.actor ? sessions?.[s.actor] : undefined;
       const open = !s.end;
       const totals = turnTotals(s, now);
+      const live = holderState(s, session);
       return (
         <li className={chosen ? 'chosen' : undefined} data-chosen={chosen || undefined} data-kind="segment">
-          <div className="event-head">
+          <div className="flex flex-wrap items-baseline gap-2u">
             <span
               className="tl-swatch"
               data-state={s.state}
               data-workflow={isWorkflowSpan(s) || undefined}
               aria-hidden="true"
             />
-            <span data-live={holderState(s, session)}>{segmentText(s, { now, session })}</span>
+            <span className={live === 'lost' ? 'text-warn font-bold' : undefined} data-live={live}>
+              {segmentText(s, { now, session })}
+            </span>
           </div>
-          <p className="muted event-when">
+          <p className="mt-1u mb-0 mx-0 text-small text-muted">
             <time dateTime={s.start} title={exactLabel(s.start)}>
               {fullLabel(s.start)}
             </time>
@@ -186,7 +189,7 @@ function Entry({
             {item.ended ? ' · ended: ' + item.ended : ''}
           </p>
           {holderSession(s.actor) && (
-            <p className="event-links">
+            <p className="mt-1u mb-0 mx-0 text-small">
               <button title={s.actor} onClick={() => onWatch(s.actor!)}>
                 view session ↗
               </button>
@@ -200,12 +203,12 @@ function Entry({
     case 'close':
       return (
         <li data-kind="close">
-          <div className="event-head">
+          <div className="flex flex-wrap items-baseline gap-2u">
             <span className="tl-end-sample" data-resolution={item.resolution || 'closed'} aria-hidden="true" />
             <b>closed{item.resolution ? ' ' + item.resolution : ''}</b>
             {item.note ? ' · ' + item.note : ''}
           </div>
-          <p className="muted event-when">
+          <p className="mt-1u mb-0 mx-0 text-small text-muted">
             <time dateTime={new Date(item.at).toISOString()} title={exactLabel(item.at)}>
               {fullLabel(item.at)}
             </time>

@@ -111,7 +111,7 @@ export function TraceSearch({ reference, onOpen }: { reference: string; onOpen: 
         </search>
       </div>
       {searched !== null ? (
-        <section className="trace-search-results" aria-label="Ticket search results" aria-busy={busy}>
+        <section className="border-b border-column" aria-label="Ticket search results" aria-busy={busy}>
           <div className="tag">
             <output>
               {busy ? 'searching…' : `${results.length}${more ? '+' : ''} matches`} · {searched || 'recent tickets'}
@@ -121,17 +121,17 @@ export function TraceSearch({ reference, onOpen }: { reference: string; onOpen: 
             </button>
           </div>
           {error ? (
-            <p className="error" role="alert">
+            <p className="error m-page" role="alert">
               {error}
             </p>
           ) : (
             !busy &&
             !results.length && (
-              <p className="muted">no matching tickets. try a title, ticket id, or related reference.</p>
+              <p className="muted m-page">no matching tickets. try a title, ticket id, or related reference.</p>
             )
           )}
           {results.length > 0 && (
-            <div className="table-scroll">
+            <div className="table-scroll max-h-[40dvh] overflow-auto">
               <table className="mono rows">
                 <thead>
                   <tr>
@@ -189,9 +189,7 @@ export function TraceSearch({ reference, onOpen }: { reference: string; onOpen: 
         </section>
       ) : (
         !reference && (
-          <p className="muted trace-search-hint">
-            search all tickets, including completed work, or open an exact reference.
-          </p>
+          <p className="muted m-page">search all tickets, including completed work, or open an exact reference.</p>
         )
       )}
     </>

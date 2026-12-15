@@ -38,8 +38,14 @@ export function NewChat({
   return (
     <Popover.Portal>
       <Popover.Positioner side="bottom" align="start" sideOffset={4} collisionPadding={8} className="z-20">
-        <Popover.Popup className="new-chat-popover" aria-label="New chat" initialFocus={input} finalFocus={finalFocus}>
+        <Popover.Popup
+          className="m-0 w-[min(320px,calc(100vw-2*var(--space-3)))] p-2u text-compact border border-column bg-paper text-inherit"
+          aria-label="New chat"
+          initialFocus={input}
+          finalFocus={finalFocus}
+        >
           <form
+            className="flex items-center gap-2u"
             onSubmit={(event) => {
               event.preventDefault();
               const chosen = draftName.trim();
@@ -52,14 +58,19 @@ export function NewChat({
             <input
               id="new-chat-name"
               ref={input}
+              className="min-w-0 flex-1 w-0 py-1u px-2u min-h-ctl"
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
               maxLength={120}
               placeholder="ops"
               required
             />
-            <button type="submit">start</button>
-            <Popover.Close type="button">cancel</Popover.Close>
+            <button type="submit" className="min-h-ctl">
+              start
+            </button>
+            <Popover.Close type="button" className="min-h-ctl">
+              cancel
+            </Popover.Close>
           </form>
         </Popover.Popup>
       </Popover.Positioner>
@@ -112,16 +123,26 @@ export function ChatPicker({
         onOpenChange(next);
       }}
     >
-      <Popover.Trigger className="chat-picker-button" aria-label="Choose chat" disabled={disabled} title={label}>
+      <Popover.Trigger
+        className="flex-1 px-0 min-w-0 truncate text-left max-[599px]:min-h-[40px]"
+        aria-label="Choose chat"
+        disabled={disabled}
+        title={label}
+      >
         {label} ▾
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner side="bottom" align="start" sideOffset={4} collisionPadding={8} className="z-20">
-          <Popover.Popup className="chat-picker" aria-label="Choose chat" initialFocus={searchInput}>
-            <div className="chat-picker-search">
+          <Popover.Popup
+            className="flex flex-col w-[min(380px,calc(100vw-16px))] max-h-[var(--available-height,70dvh)] m-0 p-0 text-inherit bg-paper border border-column overflow-hidden"
+            aria-label="Choose chat"
+            initialFocus={searchInput}
+          >
+            <div className="p-rail">
               <input
                 ref={searchInput}
                 type="search"
+                className="w-full"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 aria-label="Search chats"
@@ -138,7 +159,7 @@ export function ChatPicker({
                 }}
               />
             </div>
-            <div className="chat-picker-filter">
+            <div className="flex items-center gap-[5px] px-3u pb-[5px] border-b border-rule">
               <button
                 className={!archived ? 'chosen' : undefined}
                 aria-pressed={!archived}
@@ -153,15 +174,21 @@ export function ChatPicker({
               >
                 archived ({archivedCount})
               </button>
-              <span className="muted">newest first</span>
+              <span className="ml-auto text-small text-muted">newest first</span>
             </div>
-            <div className="chat-archive" ref={body}>
-              <table className="rows" aria-label={archived ? 'Archived chats' : 'Recent chats'}>
+            <div className="chat-archive overflow-auto min-h-0 shrink border-b border-column" ref={body}>
+              <table className="rows table-fixed" aria-label={archived ? 'Archived chats' : 'Recent chats'}>
                 <thead>
                   <tr>
-                    <th scope="col">chat</th>
-                    <th scope="col">type</th>
-                    <th scope="col">updated</th>
+                    <th scope="col" className="py-[5px] px-page border-b border-rule wrap-anywhere">
+                      chat
+                    </th>
+                    <th scope="col" className="w-[92px] py-[5px] px-page border-b border-rule wrap-anywhere">
+                      type
+                    </th>
+                    <th scope="col" className="w-[90px] py-[5px] px-page border-b border-rule wrap-anywhere">
+                      updated
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -169,14 +196,20 @@ export function ChatPicker({
                     const chosen = !creating && active?.id === chat.id;
                     return (
                       <tr key={chat.id} className={chosen ? 'chosen' : undefined}>
-                        <td>
-                          <button aria-pressed={chosen} onClick={() => onSelect(chat)}>
+                        <td className="p-0 border-b border-rule wrap-anywhere">
+                          <button
+                            className="block w-full py-[5px] px-page wrap-anywhere max-[599px]:min-h-[40px]"
+                            aria-pressed={chosen}
+                            onClick={() => onSelect(chat)}
+                          >
                             {chat.title}
                             {chat.state === 'working' ? ' ●' : ''}
                           </button>
                         </td>
-                        <td className="muted">{chatType(chat)}</td>
-                        <td>
+                        <td className="py-[5px] px-page border-b border-rule wrap-anywhere text-muted">
+                          {chatType(chat)}
+                        </td>
+                        <td className="py-[5px] px-page border-b border-rule wrap-anywhere">
                           {chat.updated ? (
                             <time dateTime={chat.updated}>{new Date(chat.updated).toLocaleDateString()}</time>
                           ) : (
@@ -189,7 +222,7 @@ export function ChatPicker({
                 </tbody>
               </table>
               {!shown.length && (
-                <p className="muted">
+                <p className="px-page text-muted">
                   {search ? 'No matching chats.' : archived ? 'No archived chats.' : 'No chats yet. Choose New.'}
                 </p>
               )}

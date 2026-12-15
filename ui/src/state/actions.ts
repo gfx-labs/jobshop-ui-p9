@@ -35,7 +35,7 @@ const traceKey = () => {
   const route = currentRoute();
   return route.ref + ':' + route.inspect;
 };
-export function markTrace() {
+function markTrace() {
   shownTrace = traceKey();
   shownRef = currentRoute().ref;
 }

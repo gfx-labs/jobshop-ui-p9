@@ -20,8 +20,10 @@ accessibility, useful features, error handling and clear feedback.
 - The light theme uses pale paper, cyan tag bars, yellow selection and restrained
   borders. Use the existing dark theme rather than hardcoding light colors.
 - `ui/src/tokens.css` is the source of truth for colors, typography, spacing and
-  control dimensions. `ui/src/app.css` holds shared element and layout styles,
-  and `ui/src/index.css` maps the tokens into Tailwind's theme.
+  control dimensions. `ui/src/index.css` maps the tokens into Tailwind v4's
+  `@theme inline` (locking out off-palette colors), so prefer Tailwind utilities
+  for layout, spacing and borders, and keep `ui/src/app.css` for base element
+  styles and bespoke rules (markdown prose, scrollbars, timeline animations).
   Reuse semantic tokens. Add a shared token only for a real recurring need.
 - Align text baselines, visible text insets and adjacent controls. Bars serving
   the same role should share height and padding. A matching outer box alone does

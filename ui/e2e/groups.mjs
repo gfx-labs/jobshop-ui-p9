@@ -44,4 +44,3 @@ export const reload = ['embed-reload.spec.js'];
 
 // What `run-isolated.mjs` runs with no arguments.
 export const isolated = [...mocked, ...shared, ...poolControls, ...reload];
-export const defaults = isolated;

@@ -37,7 +37,7 @@ export function NewChat({
   const input = useRef<HTMLInputElement>(null);
   return (
     <Popover.Portal>
-      <Popover.Positioner side="bottom" align="start" sideOffset={4} collisionPadding={8} className="popup-positioner">
+      <Popover.Positioner side="bottom" align="start" sideOffset={4} collisionPadding={8} className="z-20">
         <Popover.Popup className="new-chat-popover" aria-label="New chat" initialFocus={input} finalFocus={finalFocus}>
           <form
             onSubmit={(event) => {
@@ -116,13 +116,7 @@ export function ChatPicker({
         {label} ▾
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner
-          side="bottom"
-          align="start"
-          sideOffset={4}
-          collisionPadding={8}
-          className="popup-positioner"
-        >
+        <Popover.Positioner side="bottom" align="start" sideOffset={4} collisionPadding={8} className="z-20">
           <Popover.Popup className="chat-picker" aria-label="Choose chat" initialFocus={searchInput}>
             <div className="chat-picker-search">
               <input
@@ -222,11 +216,20 @@ export function PasteDocument({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="dialog-backdrop" />
-        <Dialog.Popup className="paste-document" aria-label="Paste document">
+        <Dialog.Backdrop className="fixed inset-0 bg-[#0004] z-30" />
+        <Dialog.Popup
+          className="fixed z-31 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col gap-3u w-[min(560px,calc(100vw-24px))] max-h-[calc(100dvh-24px)] p-4u bg-paper text-inherit border border-column"
+          aria-label="Paste document"
+        >
           <label htmlFor="document-text">paste text to attach as a document</label>
-          <textarea id="document-text" value={content} onChange={(e) => setContent(e.target.value)} rows={10} />
-          <div>
+          <textarea
+            id="document-text"
+            className="w-full min-h-[160px] max-h-[60dvh] resize-y"
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            rows={10}
+          />
+          <div className="flex gap-4u">
             <button
               disabled={!content || disabled}
               onClick={async () => {

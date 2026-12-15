@@ -161,7 +161,7 @@ desk:
   await until('the embed fixture', reachable('http://127.0.0.1:7498/seen'));
 
   // Spec names on the command line run just those, in the same groups.
-  const wanted = requested.length ? requested : groups.defaults;
+  const wanted = requested.length ? requested : groups.isolated;
   const pick = (group) => group.filter((spec) => wanted.includes(spec));
   const workers = String(Number(process.env.E2E_WORKERS) || Math.min(4, Math.max(2, availableParallelism())));
   code = 0;

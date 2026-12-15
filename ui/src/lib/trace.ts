@@ -18,7 +18,7 @@ export function statusLetter(ticket: Stateful): string {
   return ({ open: 'O', in_progress: 'R', closed: 'C' } as Record<string, string>)[ticket.status] || '?';
 }
 
-export function relationLabel(kind: string) {
+function relationLabel(kind: string) {
   return (
     (
       {

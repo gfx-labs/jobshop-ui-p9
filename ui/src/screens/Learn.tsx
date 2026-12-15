@@ -54,6 +54,7 @@ export function Learn() {
       <div className="tag">
         <span className="mono">/learn</span>
         <input
+          className="w-[220px] max-w-full bg-transparent border-0 max-[599px]:flex-1 max-[599px]:min-w-0"
           aria-label="Filter learn"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
@@ -73,7 +74,7 @@ export function Learn() {
           {visible.length !== units.length ? ' of ' + units.length : ''}
         </span>
       </div>
-      <div className="section-body learn">
+      <div className="section-body">
         {!units.length ? (
           <p className="muted">
             Nothing recorded yet. Learnings appear after a failed or corrected step, and memory edits after the
@@ -81,7 +82,7 @@ export function Learn() {
           </p>
         ) : (
           <>
-            <p className="learn-summary" aria-label="Summary">
+            <p className="mt-0 mb-3u" aria-label="Summary">
               {summary.items} items
               <span className="muted">
                 {' '}
@@ -89,7 +90,7 @@ export function Learn() {
               </span>
               {notHelped > 0 && <b> · {notHelped} not helped</b>}
             </p>
-            <div className="step-strip mono" role="group" aria-label="Stage">
+            <div className="step-strip mono mb-3u" role="group" aria-label="Stage">
               {counts.map((s) => (
                 <button
                   key={s.stage}
@@ -110,17 +111,17 @@ export function Learn() {
               const open = isOpen(g.stage, g.open);
               const limit = shown[g.stage] || PAGE;
               return (
-                <section className="learn-group" aria-label={g.title} key={g.stage}>
-                  <h2>
+                <section aria-label={g.title} key={g.stage}>
+                  <h2 className="flex flex-wrap items-baseline gap-x-4u mt-4u mb-2u border-b border-rule">
                     <button
-                      className="learn-toggle"
+                      className="font-bold px-0 min-h-ctl max-[599px]:min-h-[40px]"
                       aria-expanded={open}
                       onClick={() => setToggled({ ...toggled, [g.stage]: !open })}
                     >
                       <span aria-hidden="true">{open ? '▾' : '▸'}</span> {g.title}{' '}
                       <span className="muted mono">{g.items.length}</span>
                     </button>{' '}
-                    <span className="muted learn-hint">{g.hint}</span>
+                    <span className="muted text-small font-normal">{g.hint}</span>
                   </h2>
                   {open && (
                     <>
@@ -130,7 +131,10 @@ export function Learn() {
                         ))}
                       </div>
                       {g.items.length > limit && (
-                        <button className="learn-more" onClick={() => setShown({ ...shown, [g.stage]: limit + PAGE })}>
+                        <button
+                          className="mt-2u min-h-ctl max-[599px]:min-h-[40px]"
+                          onClick={() => setShown({ ...shown, [g.stage]: limit + PAGE })}
+                        >
                           more ({g.items.length - limit})
                         </button>
                       )}
@@ -148,8 +152,8 @@ export function Learn() {
 
 function LearnRow({ u, now }: { u: ReturnType<typeof build>[number]; now: number }) {
   return (
-    <article className="learn-row">
-      <p className="learn-problem">
+    <article className="px-2u pt-2u pb-3u border-b border-rule min-w-0">
+      <p className="my-1u wrap-anywhere line-clamp-2">
         {u.problem ? <b>{u.problem}</b> : <b className="muted">problem not recorded</b>}
         {u.more > 0 && <span className="muted"> +{u.more} more</span>}
         {u.duplicates.length > 0 && (
@@ -159,10 +163,10 @@ function LearnRow({ u, now }: { u: ReturnType<typeof build>[number]; now: number
           </span>
         )}
       </p>
-      <p className="learn-fix">
+      <p className="my-1u wrap-anywhere line-clamp-2">
         <span className="muted">{u.fixLabel}</span> {u.fix ? u.fix : <span className="muted">not recorded</span>}
       </p>
-      <p className="learn-meta muted">
+      <p className="my-1u wrap-anywhere text-small muted">
         <span className="mono">{u.outcome}</span>
         {u.where && (
           <>
@@ -181,45 +185,45 @@ function LearnRow({ u, now }: { u: ReturnType<typeof build>[number]; now: number
         {isFresh(u.at, now) && <span className="mono"> · new</span>}
         {u.kind && <> · {u.kind}</>}
       </p>
-      <details>
-        <summary>details</summary>
-        <dl className="learn-facts mono">
+      <details className="mt-2u">
+        <summary className="min-h-[24px] max-[599px]:min-h-[40px] list-item">details</summary>
+        <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4u my-2u text-small mono">
           {u.edit && (
             <>
-              <dt>memory edit</dt>
-              <dd>
+              <dt className="text-muted">memory edit</dt>
+              <dd className="m-0 wrap-anywhere">
                 #{u.edit.id}, merged {when(u.edit.merged_at)}
               </dd>
               {!!u.edit.pools?.length && (
                 <>
-                  <dt>pools</dt>
-                  <dd>{u.edit.pools.join(', ')}</dd>
+                  <dt className="text-muted">pools</dt>
+                  <dd className="m-0 wrap-anywhere">{u.edit.pools.join(', ')}</dd>
                 </>
               )}
               {u.edit.evaluated_at && !u.edit.evaluated_at.startsWith('0001') && (
                 <>
-                  <dt>evaluated</dt>
-                  <dd>{when(u.edit.evaluated_at)}</dd>
+                  <dt className="text-muted">evaluated</dt>
+                  <dd className="m-0 wrap-anywhere">{when(u.edit.evaluated_at)}</dd>
                 </>
               )}
             </>
           )}
           {u.scope && (
             <>
-              <dt>scope</dt>
-              <dd>{u.scope}</dd>
+              <dt className="text-muted">scope</dt>
+              <dd className="m-0 wrap-anywhere">{u.scope}</dd>
             </>
           )}
         </dl>
         {u.learnings.map((l) => (
-          <div className="learn-cited" key={l.id}>
-            <p>
+          <div className="border-l-2 border-rule pl-3u my-3u" key={l.id}>
+            <p className="my-1u wrap-anywhere">
               <span className="muted">problem #{l.id}</span> {l.summary}
             </p>
-            <p>
+            <p className="my-1u wrap-anywhere">
               <span className="muted">fix</span> {l.fix ? l.fix : <span className="muted">not recorded</span>}
             </p>
-            <p className="muted mono">
+            <p className="my-1u wrap-anywhere muted mono text-small">
               {l.kind} · {l.source} · {l.status}
               {l.gate && <> · gate {l.gate}</>}
               {l.ticket && (
@@ -233,16 +237,18 @@ function LearnRow({ u, now }: { u: ReturnType<typeof build>[number]; now: number
           </div>
         ))}
         {u.missing.length > 0 && (
-          <p className="muted">Also cites {u.missing.map((id) => '#' + id).join(', ')}, not in the loaded list.</p>
+          <p className="my-1u wrap-anywhere muted">
+            Also cites {u.missing.map((id) => '#' + id).join(', ')}, not in the loaded list.
+          </p>
         )}
         {u.duplicates.length > 0 && (
-          <div className="learn-cited" aria-label="duplicates">
-            <p className="muted">
+          <div className="border-l-2 border-rule pl-3u my-3u" aria-label="duplicates">
+            <p className="my-1u wrap-anywhere muted">
               {u.duplicates.length} {u.duplicates.length === 1 ? 'duplicate' : 'duplicates'}: the same problem recorded
               again. They take the outcome of the learning above.
             </p>
             {u.duplicates.map((l) => (
-              <p className="muted mono" key={l.id}>
+              <p className="my-1u wrap-anywhere muted mono text-small" key={l.id}>
                 #{l.id} · {l.kind} · {when(l.created_at)}
                 {l.ticket && (
                   <>

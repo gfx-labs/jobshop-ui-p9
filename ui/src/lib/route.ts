@@ -1,11 +1,8 @@
 // Desk's URL contract (JOB-150): the view and its references live in the
 // query string, the home section in the hash. Desk serves one page at any
-// proxy prefix, so there are no path routes. Wouter's browser location
-// primitives provide the subscription (history, back and forward) and
-// navigation. They read the raw search string: Wouter's useSearch decodes
-// it first, which would turn an encoded "%41" in a filter into "A".
-import { useEffect, useRef, useState } from 'react';
-import { navigate, useLocationProperty } from 'wouter/use-browser-location';
+// proxy prefix, so there are no path routes. Reading location.search raw
+// avoids double-decoding (so "%41" in a filter stays "%41").
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 export type View = 'home' | 'trace' | 'improvements' | 'system' | 'embed';
 // The built-in navigation. 'embed' is a view too, but its tabs come from the
@@ -54,13 +51,30 @@ export function parseRoute(search: string, hash: string): Route {
   };
 }
 
-const currentSearch = () => location.search;
-const currentHash = () => location.hash;
+const listeners = new Set<() => void>();
+const notifyLocation = () => {
+  for (const fn of listeners) fn();
+};
+function subscribeLocation(fn: () => void) {
+  if (listeners.size === 0) {
+    window.addEventListener('popstate', notifyLocation);
+    window.addEventListener('hashchange', notifyLocation);
+  }
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+    if (listeners.size === 0) {
+      window.removeEventListener('popstate', notifyLocation);
+      window.removeEventListener('hashchange', notifyLocation);
+    }
+  };
+}
+const currentLocation = () => location.search + '\0' + location.hash;
 
 export function useDeskRoute(): Route {
-  const search = useLocationProperty(currentSearch);
-  const hash = useLocationProperty(currentHash);
-  return parseRoute(search, hash);
+  const loc = useSyncExternalStore(subscribeLocation, currentLocation);
+  const sep = loc.indexOf('\0');
+  return parseRoute(loc.slice(0, sep), loc.slice(sep + 1));
 }
 
 export function currentRoute(): Route {
@@ -88,13 +102,15 @@ export function currentURL(): URL {
   return url;
 }
 
-// Writes a URL without leaving the page; Wouter's hooks see it.
+// Writes a URL without leaving the page and notifies subscribers.
 export function go(url: URL, replace = false) {
   pending = {};
   clearTimeout(timer);
   const to = url.pathname + url.search + url.hash;
   if (to === location.pathname + location.search + location.hash) return;
-  navigate(to, { replace });
+  if (replace) history.replaceState(null, '', to);
+  else history.pushState(null, '', to);
+  notifyLocation();
 }
 
 // setParams merges query values into the current URL and replaces the
@@ -107,13 +123,13 @@ export function setParams(values: Record<string, string>) {
 }
 
 // queueParams is setParams after a pause, for typed text.
-export function queueParams(values: Record<string, string>, delay = 250) {
+function queueParams(values: Record<string, string>, delay = 250) {
   pending = { ...pending, ...values };
   clearTimeout(timer);
   timer = setTimeout(flushParams, delay);
 }
 
-export function flushParams() {
+function flushParams() {
   if (!Object.keys(pending).length) return;
   const values = pending;
   setParams(values);

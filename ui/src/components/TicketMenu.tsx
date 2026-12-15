@@ -69,7 +69,7 @@ export function TicketMenuButton({ target }: { target: TicketMenuTarget }) {
   return (
     <button
       type="button"
-      className="ticket-menu-button"
+      className="text-muted hover:text-inherit focus-visible:text-inherit min-h-[calc(1em*var(--line-height))] py-0 text-center leading-(--line-height) pointer-coarse:min-w-[40px] pointer-coarse:min-h-[40px]"
       aria-haspopup="menu"
       aria-label={'Actions for ' + target.id}
       title="actions"
@@ -91,7 +91,11 @@ export function Notice() {
     const timer = setTimeout(() => store.set(noticeAtom, ''), 3000);
     return () => clearTimeout(timer);
   }, [notice]);
-  return <output className="notice">{notice}</output>;
+  return (
+    <output className="notice fixed z-25 left-3u bottom-3u max-[599px]:bottom-[56px] max-w-[calc(100vw-2*var(--space-3))] py-1u px-inset border border-tag-border bg-tag text-compact wrap-anywhere empty:hidden">
+      {notice}
+    </output>
+  );
 }
 
 export function TicketMenu() {
@@ -134,6 +138,9 @@ function Popup({ state }: { state: TicketMenuState }) {
     if (target.session) setParams({ tab: 'session' });
   }
 
+  const itemClass =
+    'flex items-center min-h-ctl pointer-coarse:min-h-[44px] py-1u px-inset cursor-pointer select-none data-highlighted:bg-hi focus-visible:outline-2 focus-visible:outline-tag-border focus-visible:-outline-offset-2';
+
   return (
     <Menu.Root
       open={state.open}
@@ -148,10 +155,10 @@ function Popup({ state }: { state: TicketMenuState }) {
           align="start"
           sideOffset={2}
           collisionPadding={8}
-          className="popup-positioner"
+          className="z-20"
         >
           <Menu.Popup
-            className="ticket-menu"
+            className="flex flex-col min-w-[160px] max-w-[min(320px,calc(100vw-2*var(--space-3)))] text-compact border border-column bg-paper text-inherit focus-visible:outline-none"
             aria-label={'Actions for ' + target.id}
             // Escape and keyboard selection return to the row's control; a
             // click elsewhere keeps focus where the click put it.
@@ -160,34 +167,34 @@ function Popup({ state }: { state: TicketMenuState }) {
             }
           >
             {!target.inspectable && (
-              <Menu.Item className="ticket-menu-item" onClick={() => openTrace(target.id)}>
+              <Menu.Item className={itemClass} onClick={() => openTrace(target.id)}>
                 open in TL
               </Menu.Item>
             )}
             {target.inspectable && !isSelected && (
-              <Menu.Item className="ticket-menu-item" onClick={() => inspect(target.id)}>
+              <Menu.Item className={itemClass} onClick={() => inspect(target.id)}>
                 inspect
               </Menu.Item>
             )}
             {target.session && (
-              <Menu.Item className="ticket-menu-item" onClick={viewSession}>
+              <Menu.Item className={itemClass} onClick={viewSession}>
                 view session
               </Menu.Item>
             )}
             {target.item && (
-              <Menu.Item className="ticket-menu-item" onClick={() => void discuss(target.item)}>
+              <Menu.Item className={itemClass} onClick={() => void discuss(target.item)}>
                 discuss
               </Menu.Item>
             )}
-            <Menu.Item className="ticket-menu-item" onClick={() => attach([target.ref || target.id])}>
+            <Menu.Item className={itemClass} onClick={() => attach([target.ref || target.id])}>
               attach to chat
             </Menu.Item>
-            <Menu.Item className="ticket-menu-item" closeOnClick={false} onClick={() => void copy()}>
+            <Menu.Item className={itemClass} closeOnClick={false} onClick={() => void copy()}>
               copy ticket id
             </Menu.Item>
-            <div className="ticket-menu-id">
+            <div className="ticket-menu-id flex flex-col gap-1u py-2u px-inset border-t border-tag-border bg-tag text-small">
               <span className="muted">ticket id</span>
-              <code>{target.id}</code>
+              <code className="font-mono wrap-anywhere select-all">{target.id}</code>
               {failed && (
                 <span role="alert" className="warn">
                   could not copy

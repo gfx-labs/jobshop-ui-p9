@@ -5,4 +5,3 @@ export const client = createClient({ baseURL: new URL('.', document.baseURI).hre
 export const get = client.get;
 export const post = client.post;
 export const api = client.url;
-export const base = new URL('.', document.baseURI).pathname;

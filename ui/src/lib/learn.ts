@@ -72,13 +72,13 @@ export interface Unit {
   search: string;
 }
 
-export const recentMs = 7 * 24 * 3600 * 1000;
+const recentMs = 7 * 24 * 3600 * 1000;
 
-export function isURL(value?: string) {
+function isURL(value?: string) {
   return !!value && /^https?:\/\//i.test(value);
 }
 
-export function whereOf(pr?: string, path?: string): Where | null {
+function whereOf(pr?: string, path?: string): Where | null {
   if (path) return { text: path, href: '' };
   if (!pr) return null;
   if (isURL(pr)) return { text: prLabel(pr), href: pr };

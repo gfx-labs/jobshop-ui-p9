@@ -47,9 +47,8 @@ const trace = [
   'live.spec.js',
 ];
 const chat = ['message-headers.spec.js', 'turn-phase.spec.js', 'desk.spec.js', 'live.spec.js'];
-const browse = ['browse.spec.js', 'browse-live.spec.js'];
 const embed = ['embeds.spec.js', 'embed-reload.spec.js'];
-const titles = ['title-links.spec.js', 'ticket-menu.spec.js', 'browse.spec.js', 'timeline.spec.js'];
+const titles = ['title-links.spec.js', 'ticket-menu.spec.js', 'timeline.spec.js'];
 
 // First match wins. Paths are repo-relative.
 export const rules = [
@@ -60,11 +59,10 @@ export const rules = [
   [/^ui\/src\/state\/chatBridge\.ts$/, chat],
   [/^ui\/src\/screens\/Home\.tsx$/, ['desk.spec.js', 'shell.spec.js', 'ticket-menu.spec.js', 'title-links.spec.js', 'live.spec.js']],
   [/^ui\/src\/lib\/shortcuts\.ts$/, ['shell.spec.js', 'desk.spec.js']],
-  [/^ui\/src\/(screens\/(BrowseDetail|Browse)|components\/BrowseParts|state\/browse|lib\/browse)\.tsx?$/, browse],
   [/^ui\/src\/screens\/Embed\.tsx$/, embed],
   [/^ui\/src\/components\/PoolControls\.tsx$/, ['pool-controls.spec.js']],
   [/^ui\/src\/screens\/System\.tsx$/, ['pool-controls.spec.js', 'embed-reload.spec.js', 'shell.spec.js', 'desk.spec.js']],
-  [/^ui\/src\/(components\/TicketMenu\.tsx|state\/ticketMenu\.ts)$/, ['ticket-menu.spec.js', 'browse.spec.js', 'shell.spec.js']],
+  [/^ui\/src\/(components\/TicketMenu\.tsx|state\/ticketMenu\.ts)$/, ['ticket-menu.spec.js', 'shell.spec.js']],
   [/^ui\/(src\/components\/(TitleAction|TitleText|Markdown)\.tsx|kit\/(titles|markdown|links)\.js)$/, [...titles, ...chat]],
   [/^ui\/src\/screens\/(Learn|HookAudit)\.tsx$/, ['desk.spec.js', 'shell.spec.js']],
   [/^ui\/src\/lib\/learn\.ts$/, ['desk.spec.js', 'shell.spec.js']],

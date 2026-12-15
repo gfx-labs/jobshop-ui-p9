@@ -105,11 +105,9 @@ let code = 1;
 try {
   const init = jobshop('init', root);
   if (init.status !== 0) throw new Error('jobshop init: ' + init.stderr);
-  // Work definitions live in the pack; jobshop.yaml keeps only service
-  // settings. The reload spec rewrites everything from `desk:` on, so keep
-  // `desk:` last.
+  // The reload spec rewrites everything from `desk:` on, so keep `desk:` last.
   writeFileSync(
-    join(root, 'pack.yaml'),
+    join(root, 'jobshop.yaml'),
     `default_project: js
 projects:
   js: {}
@@ -143,11 +141,6 @@ workflows:
         type: command
         run: 'exit 75'
         retry_after: 24h
-`,
-  );
-  writeFileSync(
-    join(root, 'jobshop.yaml'),
-    `pack: pack.yaml
 desk:
   embeds:
     - {id: cross, label: Cross app, url: "http://localhost:7497/app"}

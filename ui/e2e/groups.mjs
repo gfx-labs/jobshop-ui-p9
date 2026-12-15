@@ -13,8 +13,6 @@ export const shared = [
   'message-headers.spec.js',
   'embeds.spec.js',
   'timeline.spec.js',
-  'browse.spec.js',
-  'browse-live.spec.js',
   'turn-phase.spec.js',
 ];
 

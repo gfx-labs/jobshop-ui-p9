@@ -34,7 +34,7 @@ test('every Desk source file has a rule, not the run-everything default', () => 
 test('a sample diff selects the specs for what it touches', () => {
   assert.deepEqual(affected(['ui/src/components/PoolControls.tsx']), ['pool-controls.spec.js']);
   assert.deepEqual(affected(['ui/src/screens/Embed.tsx']), ['embeds.spec.js', 'embed-reload.spec.js']);
-  assert.deepEqual(affected(['ui/e2e/browse.spec.js', 'ui/src/screens/Embed.tsx']), ['embeds.spec.js', 'browse.spec.js', 'embed-reload.spec.js']);
+  assert.deepEqual(affected(['ui/e2e/timeline.spec.js', 'ui/src/screens/Embed.tsx']), ['embeds.spec.js', 'timeline.spec.js', 'embed-reload.spec.js']);
   const chat = affected(['ui/src/screens/Chat.tsx']);
   for (const spec of ['message-headers.spec.js', 'turn-phase.spec.js']) assert.ok(chat.includes(spec), spec);
   const graph = affected(['ui/src/screens/Timeline.tsx']);

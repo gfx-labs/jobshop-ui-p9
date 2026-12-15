@@ -33,8 +33,6 @@ test('tabs follow the built-in views in configured order', async ({ page, isMobi
     'TL',
     'learn',
     'sys',
-    'linear',
-    'github',
     'Cross app',
     'Same host',
     'Denied XFO',

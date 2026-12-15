@@ -1,0 +1,86 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    needs: ui
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: desk-ui
+          path: ui/dist
+      - uses: actions/checkout@v5
+        with:
+          repository: gfx-labs/jobshop
+          ref: 3f750444b81ca0b749d795a8f65b892c9929eb8b
+          path: backend
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # The test binary is the ACP test agent that chat sessions run.
+      - run: |
+          cd backend
+          go run ./pkg/transport/rpc/rpcschema/cmd/deskgen
+          cmp pkg/transport/rpc/rpcschema/rpc.d.ts ../packages/jobshop-client/rpc.d.ts
+          go build -o "$RUNNER_TEMP/jobshop" ./cmd/jobshop
+          go test -c -o "$RUNNER_TEMP/control.test" ./pkg/orchestration/control
+      - run: npm --prefix ui ci
+      - run: npx playwright install --with-deps chromium
+        working-directory: ui
+      - name: desk e2e
+        working-directory: ui
+        env:
+          JOBSHOP_BIN: ${{ runner.temp }}/jobshop
+          FAKE_AGENT_BIN: ${{ runner.temp }}/control.test
+        run: node e2e/run-isolated.mjs
+      # The trace, search and layout specs on a controller of their own (JOB-213).
+      - name: desk e2e (trace)
+        working-directory: ui
+        env:
+          JOBSHOP_BIN: ${{ runner.temp }}/jobshop
+          FAKE_AGENT_BIN: ${{ runner.temp }}/control.test
+        run: node e2e/run-isolated.mjs trace
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-results
+          path: ui/test-results
+          if-no-files-found: ignore
+  ui:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run test:unit
+      # The e2e preflight on a sample diff (JOB-213): a Chat change must select
+      # the specs that cover chat. The unit test above checks the whole table.
+      - name: e2e preflight sample
+        run: node e2e/affected.mjs --files ui/src/screens/Chat.tsx | grep -x message-headers.spec.js
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desk-ui
+          path: ui/dist
+          if-no-files-found: error

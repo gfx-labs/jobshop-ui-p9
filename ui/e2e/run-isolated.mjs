@@ -161,7 +161,7 @@ desk:
   // A 1s tick lets escalation chats and step retries move within a test.
   start('serve', bin, ['--root', root, 'serve', '--tick=1s']);
   await until('the controller', async () => jobshop('reload').status === 0);
-  start('desk', bin, ['--root', root, 'desk', '--listen', `127.0.0.1:${port}`]);
+  start('desk', bin, ['--root', root, 'desk', '--ui-dir', join(ui, 'dist'), '--listen', `127.0.0.1:${port}`]);
   start('fixture', 'node', ['e2e/embed-fixture.mjs']);
   await until('desk', reachable(`${desk}/api/embeds`));
   await until('the embed fixture', reachable('http://127.0.0.1:7498/seen'));

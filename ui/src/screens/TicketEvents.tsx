@@ -42,7 +42,7 @@ export function WaitList({ waits, onTrace }: { waits: TimelineWait[]; onTrace: (
 }
 
 // The turns of one claim with exact times, for keyboard and touch.
-export function TurnList({ seg, now }: { seg: TimelineSegment; now: number }) {
+function TurnList({ seg, now }: { seg: TimelineSegment; now: number }) {
   const totals = turnTotals(seg, now);
   return (
     <details className="tl-turns">

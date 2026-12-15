@@ -53,25 +53,30 @@ export function HookAudit({
   }
 
   return (
-    <section className="hook-audit" aria-label="Automation audit">
+    <section
+      className="min-w-0 border-b border-rule pb-3u [&_h3]:text-base [&_h3]:mt-4u [&_h3]:mb-[6px] [&_small]:block [&_small]:text-muted [&_small]:wrap-anywhere [&_dl]:grid [&_dl]:grid-cols-[max-content_minmax(0,1fr)] [&_dl]:gap-x-4u [&_dl]:gap-y-2u [&_dd]:m-0 [&_code]:wrap-anywhere"
+      aria-label="Automation audit"
+    >
       <h2>automation audit</h2>
       <p className="muted">
         Events are recorded before tickets exist. Select an invocation to inspect its attempts and capability calls.
       </p>
-      <div className="audit-controls">
-        <label>
+      <div className="flex flex-wrap items-center gap-2u mb-2u">
+        <label className="flex items-center gap-2u min-w-0">
           filter{' '}
           <input
+            className="w-[22ch]"
             aria-label="Filter automation audit"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="state, trigger, run or delivery"
           />
         </label>
-        <form onSubmit={lookup}>
-          <label>
+        <form className="flex flex-wrap items-center gap-2u" onSubmit={lookup}>
+          <label className="flex items-center gap-2u min-w-0">
             invocation{' '}
             <input
+              className="w-[22ch]"
               name="invocation"
               aria-label="Automation invocation ID"
               defaultValue={selected}
@@ -98,7 +103,7 @@ export function HookAudit({
               <tr key={item.key} className={selected === item.key ? 'chosen' : undefined}>
                 <td>
                   <button
-                    className="audit-id"
+                    className="pl-0"
                     aria-label={'Inspect invocation ' + item.key}
                     aria-pressed={selected === item.key}
                     onClick={() => onSelect(item.key)}
@@ -142,9 +147,12 @@ export function HookAudit({
         <p className="muted">Showing the latest 50 invocations. Inspect an older invocation by its ID.</p>
       )}
       {selected && (
-        <section className="audit-detail" aria-label="Automation invocation detail">
-          <div className="audit-heading">
-            <h3>
+        <section
+          className="mt-3u border-t border-rule wrap-anywhere [&_pre]:max-h-96 [&_pre]:overflow-auto"
+          aria-label="Automation invocation detail"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2u">
+            <h3 className="min-w-0 flex-1">
               invocation <span className="mono">{selected}</span>
             </h3>
             <button onClick={() => onSelect('')}>dismiss</button>
@@ -252,7 +260,7 @@ function AuditDetail({ audit, onSelect }: { audit: AutomationAudit; onSelect: (i
         </>
       )}
       <h3>attempts</h3>
-      <ol className="audit-attempts rows">
+      <ol className="rows [&>li]:py-3u">
         {audit.attempts.map((attempt) => (
           <li key={attempt.key}>
             <b>attempt {attempt.value.attempt}</b> ·{' '}
@@ -285,7 +293,7 @@ function AuditDetail({ audit, onSelect }: { audit: AutomationAudit; onSelect: (i
       <p className="muted">
         Capability inputs and results use the runtime's credential redaction. Large bodies remain artifact references.
       </p>
-      <ol className="audit-calls rows">
+      <ol className="rows [&>li]:py-3u">
         {audit.calls.map((call) => {
           const observation: Json = call.value.observation || {};
           return (

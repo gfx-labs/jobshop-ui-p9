@@ -4,9 +4,11 @@ Read [the Desk design guide](../docs/desk-design.md) before changing UI behavior
 layout, styling or copy. It defines the Plan 9/Acme visual direction and the
 simple, accessible Unix approach to interactions.
 
-- Reuse `src/tokens.css`, `src/app.css` and existing components before adding
-  local styles or another component abstraction. Fix shared inconsistencies at
-  their source, not with per-page overrides.
+- Prefer Tailwind utilities backed by the `@theme inline` tokens in `src/index.css`
+  (`bg-paper`, `text-ink`, `border-rule`, `p-1u`..`p-5u`, `h-ctl`, etc.) for
+  layout, spacing and borders. Keep `src/app.css` for base elements and bespoke
+  rules (markdown prose, scrollbars, timeline stripes/animations). Reuse
+  `src/tokens.css` and existing components before adding new tokens or helpers.
 - Use lowercase, short labels for navigation and controls. Preserve the case of
   user content, names, identifiers and code.
 - Keep actions discoverable, keyboard accessible and usable on touch screens.

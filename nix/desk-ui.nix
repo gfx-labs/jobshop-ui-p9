@@ -23,7 +23,7 @@ buildNpmPackage {
     ];
   };
   sourceRoot = "source/ui";
-  npmDepsHash = "sha256-3SDJUndIHn5UbCRS2Nzt/YGI40N67FImFErca1FCZFM=";
+  npmDepsHash = "sha256-snRGKP3DzrXhMB3ydTyN1bFyRA4r47lzB1qe77YlOHE=";
   npmBuildFlags = [
     "--"
     "--outDir"

@@ -70,7 +70,7 @@ export function durationLabel(ms: number) {
 }
 
 // What a state is called in details and accessible names.
-export const stateLabels: Record<string, string> = {
+const stateLabels: Record<string, string> = {
   queued: 'queued',
   working: 'working',
   held: 'held, idle',

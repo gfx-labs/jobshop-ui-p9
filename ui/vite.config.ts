@@ -2,12 +2,8 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-// The Oxc React Compiler is experimental (oxc-transform-react, JOB-150
-// note). It is off unless DESK_COMPILER=1 so the build never depends on it.
-const compiler = process.env.DESK_COMPILER === '1';
-
 export default defineConfig({
-  plugins: [react({ compiler }), tailwindcss()],
+  plugins: [react(), tailwindcss()],
   // Asset URLs relative to index.html, which Desk serves with a <base
   // href> for its path prefix (#516): one build works at any prefix.
   base: './',

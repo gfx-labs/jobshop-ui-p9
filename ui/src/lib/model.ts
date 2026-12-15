@@ -20,7 +20,7 @@ const pullURL = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)$/;
 
 // prLinks are the run's GitHub PR links, labelled repo#n from the link
 // itself: a PR may live in another repo than the run's (JOB-131).
-export function prLinks(links?: string[]): PRLink[] {
+function prLinks(links?: string[]): PRLink[] {
   const out: PRLink[] = [];
   for (const url of links || []) {
     const m = pullURL.exec(url);
@@ -53,7 +53,7 @@ export interface Flight {
   run: RunResult;
 }
 
-export function flights(runs: RunResult[], threshold = 3 * 3600000, now = Date.now()): Flight[] {
+function flights(runs: RunResult[], threshold = 3 * 3600000, now = Date.now()): Flight[] {
   const rows: Flight[] = [];
   for (const run of runs) {
     const f = (run.run.fields as Record<string, any>) || {};

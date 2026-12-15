@@ -268,7 +268,11 @@ export function Transcript({
         );
       })}
       {phase && (
-        <div className="turn-phase muted" data-phase={phase.kind} style={{ height: PHASE_HEIGHT + 'px' }}>
+        <div
+          className="turn-phase muted absolute inset-x-0 bottom-0 pl-3u text-small leading-[24px] whitespace-nowrap overflow-hidden text-ellipsis"
+          data-phase={phase.kind}
+          style={{ height: PHASE_HEIGHT + 'px' }}
+        >
           {turnLabel(phase)}
         </div>
       )}
@@ -296,7 +300,13 @@ const Row = memo(function Row({
   });
   const images = (alt: string) =>
     (message.images || []).map((image, i) => (
-      <img key={i} className="transcript-image" src={dataURL(image)} alt={alt} loading="lazy" />
+      <img
+        key={i}
+        className="block max-w-full max-h-[480px] object-contain my-3u"
+        src={dataURL(image)}
+        alt={alt}
+        loading="lazy"
+      />
     ));
   if (message.pending) {
     const p = message.pending;

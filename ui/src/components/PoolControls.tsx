@@ -21,13 +21,14 @@ export function ScaleControl({ pool }: { pool: PoolScale }) {
   const valid = draft !== '' && Number.isInteger(n) && n >= 0 && (!pool.max || n <= pool.max);
   return (
     <form
-      className="pool-scale"
+      className="flex items-center gap-2u"
       onSubmit={(event) => {
         event.preventDefault();
         if (valid) void scalePool(pool.name, n).then((ok) => ok && setDraft(''));
       }}
     >
       <input
+        className="w-[6ch] h-[calc(1em*var(--line-height)+2*var(--space-1))] py-0 pointer-coarse:min-h-[40px]"
         type="number"
         inputMode="numeric"
         min={0}
@@ -39,10 +40,11 @@ export function ScaleControl({ pool }: { pool: PoolScale }) {
         disabled={busy}
         onChange={(event) => setDraft(event.target.value)}
       />
-      <button type="submit" disabled={busy || !valid}>
+      <button className="pointer-coarse:min-h-[40px]" type="submit" disabled={busy || !valid}>
         {busy ? 'setting…' : 'set'}
       </button>
       <button
+        className="pointer-coarse:min-h-[40px]"
         type="button"
         disabled={busy || pool.target === undefined}
         title={pool.target === undefined ? 'already following ready work' : 'follow ready work again'}

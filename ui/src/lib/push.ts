@@ -1,7 +1,8 @@
 // Web Push (shell, #535): register the service worker, subscribe with
 // Desk's VAPID key and hand the subscription to Desk, which pushes new
 // attention items. The system page shows the opt-in button.
-import { atom, getDefaultStore } from 'jotai';
+import { atom } from 'jotai';
+import { store } from '../state/store.ts';
 import { get, post, api } from './api.ts';
 
 /** unsupported | off | on | denied | unavailable (Desk runs without --push) */
@@ -9,8 +10,7 @@ export type PushState = 'unsupported' | 'off' | 'on' | 'denied' | 'unavailable';
 
 export const pushStateAtom = atom<PushState>('off');
 
-const store = () => getDefaultStore();
-const setState = (state: PushState) => store().set(pushStateAtom, state);
+const setState = (state: PushState) => store.set(pushStateAtom, state);
 
 const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 

@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: gfx-labs/jobshop
-          ref: 6ddf97e2ff60f67e7524c2882d534211214a1be8
+          ref: 8a14f8db2caa928155a9bef1cba749744d3e39ec
           path: backend
       - uses: actions/setup-go@v6
         with:

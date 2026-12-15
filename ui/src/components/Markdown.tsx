@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { md } from '../../kit/markdown.js';
+import { md } from '../lib/markdown.ts';
 
 // Sanitized Markdown (the shared kit renderer). The HTML is DOMPurify output
 // with GitHub reference linking, the same as before the port. With a

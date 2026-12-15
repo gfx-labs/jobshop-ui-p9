@@ -15,12 +15,11 @@ simple, accessible Unix approach to interactions.
   overflow and live state. Inspect rendered alignment, not just CSS values.
 - Run `npm --prefix ui run check` and `npm --prefix ui run build` for UI changes.
   Output is in `ui/dist`. Run the browser checks against a local Jobshop build.
-- Run mutating browser tests only against an isolated controller, never live
-  Jobcity. See `docs/verify/desk-redesign.md`.
+- Run mutating browser tests only against an isolated controller, never a live
+  deployment.
 - Before pushing a UI change, run the e2e specs it touches:
   `JOBSHOP_BIN=... FAKE_AGENT_BIN=... npm --prefix ui run e2e:affected`
   (binaries as in the header of `e2e/run-isolated.mjs`; `node e2e/affected.mjs`
   alone lists the specs). It maps your diff to specs with the table in
   `e2e/affected.mjs`: add a rule there for a new source file, and list a new
-  spec in `e2e/groups.mjs`, or CI never runs it. See
-  `docs/notes/JOB-213-e2e-affected.md`.
+  spec in `e2e/groups.mjs`, or CI never runs it.

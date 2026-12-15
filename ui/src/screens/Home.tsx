@@ -4,7 +4,7 @@ import type { AttentionItem } from '../../../packages/jobshop-client/rpc.js';
 import { Markdown } from '../components/Markdown.tsx';
 import { TitleAction } from '../components/TitleAction.tsx';
 import { ticketMenuRef, TicketMenuButton } from '../components/TicketMenu.tsx';
-import { parseTitle } from '../../kit/titles.js';
+import { parseTitle } from '../lib/titles.ts';
 import { activityOf } from '../lib/activity.ts';
 import { ago, type Flight } from '../lib/model.ts';
 import { useDeskRoute, useUrlText } from '../lib/route.ts';

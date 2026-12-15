@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { SessionEvent } from '../../../packages/jobshop-client/rpc.js';
-import { md } from '../../kit/markdown.js';
+import { md } from '../lib/markdown.ts';
 import { client } from '../lib/api.ts';
 import { reconcile } from '../lib/reconcile.ts';
 import { turnLabel, type PendingMessage, type TurnPhase } from '../lib/session.ts';

@@ -1,4 +1,4 @@
-import { parseTitle } from '../../kit/titles.js';
+import { parseTitle } from '../lib/titles.ts';
 
 // A title's text with its Markdown links as real anchors (JOB-135). No
 // wrapper element and no row behavior: headings and graph cards use this.

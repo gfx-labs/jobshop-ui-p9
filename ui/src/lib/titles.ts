@@ -7,44 +7,49 @@
 
 const LINK = /\[([^[\]]+)\]\(\s*(?:<([^<>\s]+)>|([^\s()<>]+))\s*(?:"[^"]*"|'[^']*')?\s*\)/g;
 
-/**
- * The safe destination for a link, or null. Same rules as md(): http(s)
- * opens in a new tab, jobshop://ticket|session/<id> becomes a Desk trace
- * link, anything else is not a link.
- * @param {string} href
- * @returns {{ href: string, external: boolean } | null}
- */
-export function resolveHref(href) {
+export interface ResolvedHref {
+  href: string;
+  external: boolean;
+}
+
+export interface TitlePart {
+  text: string;
+  link?: ResolvedHref;
+}
+
+export interface TitleLink extends ResolvedHref {
+  text: string;
+}
+
+// The safe destination for a link, or null. Same rules as md(): http(s)
+// opens in a new tab, jobshop://ticket|session/<id> becomes a Desk trace
+// link, anything else is not a link.
+export function resolveHref(href: string): ResolvedHref | null {
   const internal = /^jobshop:\/\/(ticket|session)\/([^/?#]+)$/i.exec(href);
   if (internal) {
     try {
       const id = decodeURIComponent(internal[2]);
-      if (/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(id)) return { href: '?view=trace&ref=' + encodeURIComponent(id), external: false };
-    } catch { /* malformed identifier */ }
+      if (/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(id)) {
+        return { href: '?view=trace&ref=' + encodeURIComponent(id), external: false };
+      }
+    } catch {
+      /* malformed identifier */
+    }
   }
   try {
     if (['http:', 'https:'].includes(new URL(href).protocol)) return { href, external: true };
-  } catch { /* relative or bad */ }
+  } catch {
+    /* relative or bad */
+  }
   return null;
 }
 
-/**
- * @typedef {{ text: string, link?: { href: string, external: boolean } }} TitlePart
- * @param {string | undefined | null} title
- * @returns {{ text: string, parts: TitlePart[], links: { text: string, href: string, external: boolean }[] }}
- *   text is the readable plain form (link labels, no URLs) for tooltips,
- *   accessible names and matching. parts alternate plain text and links in
- *   order. links lists the safe links.
- */
-export function parseTitle(title) {
+export function parseTitle(title: string | undefined | null): { text: string; parts: TitlePart[]; links: TitleLink[] } {
   const source = title || '';
-  /** @type {TitlePart[]} */
-  const parts = [];
-  /** @type {{ text: string, href: string, external: boolean }[]} */
-  const links = [];
+  const parts: TitlePart[] = [];
+  const links: TitleLink[] = [];
   let offset = 0;
-  /** @param {string} text */
-  const plain = (text) => {
+  const plain = (text: string) => {
     if (!text) return;
     const last = parts.at(-1);
     if (last && !last.link) last.text += text;

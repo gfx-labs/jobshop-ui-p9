@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-// Embedded apps (JOB-151). Needs the fixture and a Desk whose config carries
-// the embeds in docs/verify/desk-embeds.md:
+// Embedded apps (JOB-151). Needs the fixture and a Desk configured with the
+// embed fixtures from run-isolated.mjs:
 //   node e2e/embed-fixture.mjs
 // Read only: it never writes to the controller. Without the embeds the whole
 // file skips, so the suite still passes against a plain Desk.

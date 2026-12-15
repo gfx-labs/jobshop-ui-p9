@@ -86,7 +86,6 @@ and dark themes. Check long content, empty and error states, pending work,
 keyboard focus, touch access, bar alignment and overflow. Test the affected
 workflow, not just the static page or an empty fixture.
 
-Use the relevant [browser acceptance runbooks](verify/) and
-[Desk live delivery checks](verify/desk-redesign.md). Mutating checks belong on
-an isolated controller. Changes to this guide do not authorize unrelated visual
-rewrites or deployment changes.
+Run the isolated browser checks (`npm --prefix ui run e2e:affected`) against a
+local Jobshop build. Mutating checks belong on an isolated controller. Changes
+to this guide do not authorize unrelated visual rewrites or deployment changes.

@@ -121,20 +121,3 @@ export function openStream(params: StreamParams) {
     },
   });
 }
-
-// resetLive drops every scoped atom, so nothing from one controller shows
-// under another (an endpoint change or a test).
-export function resetLive() {
-  attention.clear(store);
-  runs.clear(store);
-  chats.clear(store);
-  store.set(systemAtom, null);
-  store.set(improvementsAtom, null);
-  store.set(embedsAtom, null);
-  store.set(traceAtom, null);
-  store.set(selectedAtom, null);
-  store.set(auditAtom, null);
-  store.set(truncatedAtom, false);
-  store.set(connectedAtom, false);
-  store.set(errorAtom, '');
-}

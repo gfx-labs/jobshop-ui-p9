@@ -19,10 +19,6 @@ export interface RpcMethods {
   "batch.list": { params: BatchListParams; result: Ticket[] };
   "batch.show": { params: IDParams; result: BatchResult };
   "batch.start": { params: BatchStartParams; result: BatchResult };
-  "browse.catalog": { params: BrowseCatalogParams; result: BrowseCatalogResult };
-  "browse.list": { params: BrowseListParams; result: BrowseListResult };
-  "browse.scope": { params: Record<string, never>; result: BrowseScopeResult };
-  "browse.show": { params: BrowseShowParams; result: BrowseDetail };
   "chat.manage": { params: ChatManageParams; result: SessionInfo };
   "claim": { params: ClaimParams; result: ClaimResult };
   "comment.add": { params: CommentParams; result: Comment };
@@ -32,7 +28,9 @@ export interface RpcMethods {
   "controller.shutdown": { params: ShutdownParams; result: Record<string, never> };
   "decision.resolve": { params: DecisionResolveParams; result: DecisionResolveResult };
   "desk.command": { params: DeskCommandParams; result: Event };
+  "desk.config": { params: Record<string, never>; result: Desk };
   "desk.exec": { params: DeskExecParams; result: DeskExecResult };
+  "desk.work": { params: DeskWorkParams; result: Work };
   "edge.add": { params: EdgeParams; result: Record<string, never> };
   "edge.remove": { params: EdgeParams; result: Record<string, never> };
   "events.subscribe": { params: EventsSubscribeParams; result: EventsSubscribeResult };
@@ -96,6 +94,7 @@ export interface RpcMethods {
   "session.sandbox": { params: SessionSandboxParams; result: SessionSandboxResult };
   "session.send": { params: SessionSendParams; result: SessionSendResult };
   "session.subscribe": { params: SessionSubscribeParams; result: SessionSubscribeResult };
+  "status.summary": { params: Record<string, never>; result: StatusSummary };
   "subscribe": { params: SubscribeParams; result: Ticket };
   "system.status": { params: Record<string, never>; result: SystemStatus };
   "ticket.close": { params: CloseParams; result: Ticket };
@@ -336,193 +335,6 @@ export interface BatchStartParams {
   project?: string;
 }
 
-export interface BrowseCatalogParams {
-  team: string;
-  refresh?: boolean;
-}
-
-export interface BrowseCatalogResult {
-  states: BrowseOption[];
-  projects: BrowseOption[];
-  users: BrowseOption[];
-  labels: BrowseOption[];
-  status: BrowseStatus;
-}
-
-export interface BrowseCheck {
-  name: string;
-  state: string;
-  url?: string;
-  started_at?: string;
-  seconds?: number;
-}
-
-export interface BrowseComment {
-  id: string;
-  author: string;
-  bot?: boolean;
-  at: string;
-  edited_at?: string;
-  url?: string;
-  body: string;
-  truncated?: boolean;
-  reply_to?: string;
-  reply_to_author?: string;
-  state?: string;
-}
-
-export interface BrowseDetail {
-  item: BrowseItem;
-  body: string;
-  body_truncated?: boolean;
-  props: BrowseProps;
-  linked: BrowseLinked[];
-  threads: BrowseThread[];
-  older?: string;
-  files: BrowseFile[];
-  files_total?: number;
-  checks: BrowseCheck[];
-  checks_total?: number;
-  status: BrowseStatus;
-}
-
-export interface BrowseFile {
-  path: string;
-  additions: number;
-  deletions: number;
-  change: string;
-}
-
-export interface BrowseGitHubScope {
-  repo: string;
-}
-
-export interface BrowseItem {
-  provider: string;
-  scope: string;
-  ref: string;
-  id: string;
-  kind: string;
-  title: string;
-  state: string;
-  state_type: string;
-  owner?: string;
-  owner_bot?: boolean;
-  checks?: string;
-  review?: string;
-  project?: string;
-  priority?: string;
-  labels: string[];
-  updated_at?: string;
-  url: string;
-}
-
-export interface BrowseLimits {
-  page_size: number;
-  max_page_size: number;
-  thread_page: number;
-}
-
-export interface BrowseLinearScope {
-  team: string;
-  workspace: string;
-}
-
-export interface BrowseLinked {
-  kind: string;
-  ref: string;
-  title?: string;
-  state?: string;
-  url?: string;
-  relation: string;
-}
-
-export interface BrowseListParams {
-  provider: string;
-  scope: string;
-  kind?: string;
-  view?: string;
-  project?: string;
-  owner?: string;
-  author?: string;
-  query?: string;
-  cursor?: string;
-  limit?: number;
-  refresh?: boolean;
-}
-
-export interface BrowseListResult {
-  items: BrowseItem[];
-  next?: string;
-  has_more: boolean;
-  total?: number;
-  status: BrowseStatus;
-}
-
-export interface BrowseOption {
-  id: string;
-  name: string;
-  type?: string;
-}
-
-export interface BrowseProps {
-  assignee?: string;
-  priority?: string;
-  priority_value?: number;
-  project?: string;
-  labels: string[];
-  author?: string;
-  base?: string;
-  head?: string;
-  additions?: number;
-  deletions?: number;
-  changed_files?: number;
-  mergeable?: string;
-  created_at?: string;
-}
-
-export interface BrowseScopeResult {
-  revision: number;
-  linear: BrowseLinearScope[];
-  github: BrowseGitHubScope[];
-  writes: BrowseWrites;
-  limits: BrowseLimits;
-}
-
-export interface BrowseShowParams {
-  provider: string;
-  ref: string;
-  kind?: string;
-  cursor?: string;
-  brief?: boolean;
-  refresh?: boolean;
-}
-
-export interface BrowseStatus {
-  state: string;
-  code?: string;
-  message?: string;
-  fetched_at?: string;
-  retry_at?: string;
-}
-
-export interface BrowseThread {
-  id: string;
-  kind: string;
-  path?: string;
-  line?: number;
-  resolved?: boolean;
-  outdated?: boolean;
-  url?: string;
-  comments: BrowseComment[];
-  hidden?: number;
-}
-
-export interface BrowseWrites {
-  enabled: boolean;
-  reason: string;
-}
-
 export interface Cgroup {
   driver?: string;
   parent: string;
@@ -628,10 +440,25 @@ export interface DecisionResolveResult {
   undeferred?: string[];
 }
 
+export interface Desk {
+  plugins?: Record<string, unknown>;
+  rpc: DeskRPC;
+  embeds?: DeskEmbed[];
+}
+
 export interface DeskCommandParams {
   session?: string;
   action: string;
   args?: Record<string, string>;
+}
+
+export interface DeskEmbed {
+  id: string;
+  label: string;
+  url: string;
+  sandbox?: string[];
+  allow?: string[];
+  allow_http?: boolean;
 }
 
 export interface DeskExecParams {
@@ -643,6 +470,17 @@ export interface DeskExecParams {
 export interface DeskExecResult {
   output?: unknown;
   text?: string;
+}
+
+export interface DeskRPC {
+  allow?: string[];
+  deny?: string[];
+}
+
+export interface DeskWorkParams {
+  state?: string;
+  limit: number;
+  detail?: boolean;
 }
 
 export interface Disabled {
@@ -1343,6 +1181,11 @@ export interface RunCancelParams {
   reason?: string;
 }
 
+export interface RunDetail {
+  steps: Ticket[];
+  comment?: Comment;
+}
+
 export interface RunListParams {
   project?: string;
   state?: string;
@@ -1665,6 +1508,128 @@ export interface SlotResult {
   requeued?: string;
 }
 
+export interface StatusBlocked {
+  available: boolean;
+  reason?: string;
+  items: StatusBlockedItem[];
+}
+
+export interface StatusBlockedItem {
+  id: string;
+  project: string;
+  kind: string;
+  title: string;
+  note?: string;
+  by?: string;
+  since: string;
+}
+
+export interface StatusCompletedRun {
+  id: string;
+  project: string;
+  workflow: string;
+  key?: string;
+  title: string;
+  ref?: string;
+  url?: string;
+  at: string;
+}
+
+export interface StatusCompletedRuns {
+  available: boolean;
+  reason?: string;
+  since: string;
+  count: number;
+  runs: StatusCompletedRun[];
+}
+
+export interface StatusDecisionItem {
+  item: AttentionItem;
+  age_seconds: number;
+}
+
+export interface StatusDecisions {
+  available: boolean;
+  reason?: string;
+  items: StatusDecisionItem[];
+}
+
+export interface StatusInFlight {
+  available: boolean;
+  reason?: string;
+  runs: number;
+  workflows: StatusWorkflowRuns[];
+}
+
+export interface StatusMerged {
+  available: boolean;
+  reason?: string;
+  since: string;
+  count: number;
+  prs: StatusPR[];
+}
+
+export interface StatusPR {
+  repo: string;
+  number: number;
+  url: string;
+  at: string;
+  ticket: string;
+  run?: string;
+  key?: string;
+  ref?: string;
+}
+
+export interface StatusRun {
+  id: string;
+  project: string;
+  key?: string;
+  title: string;
+  state: string;
+  ref?: string;
+  url?: string;
+  since: string;
+  steps: StatusStep[];
+}
+
+export interface StatusStep {
+  id: string;
+  name: string;
+  status: string;
+  holder?: string;
+  wait?: string;
+}
+
+export interface StatusSummary {
+  at: string;
+  targets: StatusTargets;
+  in_flight: StatusInFlight;
+  blocked: StatusBlocked;
+  merged: StatusMerged;
+  completed_runs: StatusCompletedRuns;
+  decisions: StatusDecisions;
+}
+
+export interface StatusTarget {
+  ref: string;
+  title: string;
+  url?: string;
+  has_checklist: boolean;
+  checked: number;
+  unchecked: number;
+}
+
+export interface StatusTargets {
+  available: boolean;
+  reason?: string;
+  items: StatusTarget[];
+}
+
+export interface StatusWorkflowRuns {
+  workflow: string;
+  runs: StatusRun[];
+}
+
 export interface StepIncident {
   id: string;
   run: string;
@@ -1952,6 +1917,13 @@ export interface Whoami {
   session?: string;
   project?: string;
   pool?: string;
+}
+
+export interface Work {
+  runs: Ticket[];
+  batches: Ticket[];
+  detail?: Record<string, RunDetail>;
+  sessions?: Record<string, HolderInfo>;
 }
 
 export interface WriteKey {

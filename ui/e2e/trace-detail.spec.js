@@ -166,6 +166,7 @@ function body(root, inspect, extra = {}) {
 }
 
 async function open(page, id, extra = '', opts = {}) {
+  await page.unroute('**/api/live**');
   await page.route('**/api/live**', (route) => {
     const inspect = new URL(route.request().url()).searchParams.get('inspect');
     return route.fulfill({
@@ -182,14 +183,44 @@ const pane = (page) => page.getByLabel('Ticket details', { exact: true });
 const facts = (page) => pane(page).getByLabel('Summary', { exact: true });
 const tabs = (page) => pane(page).getByRole('tablist', { name: 'Ticket detail' });
 
-test('a retried step: facts, time by state, attempts and the closing line', async ({ page }) => {
+test('retried step facts, tabs before content, grouped events and raw history', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
   await open(page, 'js-dev');
+  const tablist = await tabs(page).boundingBox();
+  const panel = await pane(page).getByRole('tabpanel').boundingBox();
+  expect(tablist.y + tablist.height).toBeLessThanOrEqual(panel.y + 1);
+  await expect(pane(page).getByLabel('Summary')).toHaveCount(0);
+  await expect(pane(page).getByLabel('How it ended')).toContainText('PR merged');
+
+  // Grouped events (newest first), session viewer, and raw history toggle.
+  const events = pane(page).locator('ol.events > li');
+  await expect(events.first()).toContainText('closed done');
+  await expect(events.first()).toContainText('PR merged');
+  await expect(events.nth(1)).toContainText('waiting on an event');
+  await expect(events.nth(1)).toContainText('ended met');
+  await expect(events.nth(1).getByRole('link', { name: /PR #7 checks: success/ })).toHaveAttribute('href', 'https://github.com/acme/widget/pull/7');
+  await expect(pane(page).locator('ol.events > li[data-kind="comment"], ol.events > li[data-kind="marker"]')).toHaveCount(0);
+  const retry = pane(page).locator('ol.events > li[data-kind="segment"]').filter({ hasText: 'failed attempt' });
+  await expect(retry).toContainText('js-s-1');
+  await expect(retry).toContainText('ended: released (tests failed)');
+  const second = pane(page).locator('ol.events > li').filter({ hasText: 'js-s-2' }).filter({ has: page.locator('.tl-turns') });
+  await second.locator('.tl-turns summary').click();
+  await expect(second.locator('.tl-turns li')).toHaveCount(1);
+  await retry.getByRole('button', { name: /view session/ }).click();
+  await expect(page.getByRole('region', { name: 'Read-only session' })).toBeVisible();
+  await page.getByRole('region', { name: 'Read-only session' }).getByRole('button', { name: 'dismiss ×', exact: true }).click();
+  await expect(pane(page).locator('.ticket-history')).toHaveCount(0);
+  await pane(page).getByLabel('every history row').check();
+  await expect(pane(page).locator('.ticket-history li')).toHaveCount(6);
+  await expect(pane(page).locator('ol.events')).toHaveCount(0);
+
+  // Details tab: facts and time by state.
   await openTab(page, 'details');
+  await expect(pane(page).getByLabel('How it ended')).toHaveCount(0);
   const f = facts(page);
   await expect(f).toContainText('started');
   await expect(f.locator('div').filter({ hasText: /^ended/ })).toBeVisible();
   await expect(f.locator('div').filter({ hasText: /^took/ })).toContainText('40m');
-  // Two claims, one failed, three allowed.
   await expect(f.locator('div').filter({ hasText: /^attempts/ })).toContainText('2 · failed 1 of 3 allowed');
   await expect(f.locator('div').filter({ hasText: /^outcome/ })).toContainText('done');
   await expect(f.getByRole('link', { name: 'acme/widget PR #7' }).first()).toHaveCount(0);
@@ -199,58 +230,11 @@ test('a retried step: facts, time by state, attempts and the closing line', asyn
   await expect(share).toContainText('in a turn 8m');
   await expect(share).toContainText('held, idle 6m');
   await expect(share).toContainText('waiting on an event 10m');
-  await openTab(page, 'events');
-  const ended = pane(page).getByLabel('How it ended');
-  await expect(ended).toContainText('PR merged');
 });
 
-test('the tabs come before any panel content, so no scrolling reaches them (#1183)', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'a fixed 1000 px viewport');
-  await page.setViewportSize({ width: 1000, height: 800 });
-  await open(page, 'js-dev');
-  const tablist = await tabs(page).boundingBox();
-  const panel = await pane(page).getByRole('tabpanel').boundingBox();
-  expect(tablist.y + tablist.height).toBeLessThanOrEqual(panel.y + 1);
-  await expect(pane(page).getByLabel('Summary')).toHaveCount(0);
-  await expect(pane(page).getByLabel('How it ended')).toBeVisible();
-  await openTab(page, 'details');
-  await expect(pane(page).getByLabel('Summary')).toBeVisible();
-  await expect(pane(page).getByLabel('How it ended')).toHaveCount(0);
-});
-
-test('events are grouped one entry per span, newest first; comments are markers on the timeline', async ({ page }) => {
-  await open(page, 'js-dev');
-  const events = pane(page).locator('ol.events > li');
-  // close, waiting span, working, queued, retry, queued: comments and markers are on the timeline (#1182).
-  await expect(events.first()).toContainText('closed done');
-  await expect(events.first()).toContainText('PR merged');
-  await expect(events.nth(1)).toContainText('waiting on an event');
-  await expect(events.nth(1)).toContainText('ended met');
-  await expect(events.nth(1).getByRole('link', { name: /PR #7 checks: success/ })).toHaveAttribute('href', 'https://github.com/acme/widget/pull/7');
-  await expect(pane(page).locator('ol.events > li[data-kind="comment"], ol.events > li[data-kind="marker"]')).toHaveCount(0);
-  // The failed claim says who, how it ended and why.
-  const retry = pane(page).locator('ol.events > li[data-kind="segment"]').filter({ hasText: 'failed attempt' });
-  await expect(retry).toContainText('js-s-1');
-  await expect(retry).toContainText('ended: released (tests failed)');
-  // The second claim lists its turns behind a disclosure.
-  const second = pane(page).locator('ol.events > li').filter({ hasText: 'js-s-2' }).filter({ has: page.locator('.tl-turns') });
-  await second.locator('.tl-turns summary').click();
-  await expect(second.locator('.tl-turns li')).toHaveCount(1);
-  // Watching a session opens it beside the pane (over it on a phone), so it comes last.
-  await retry.getByRole('button', { name: /view session/ }).click();
-  await expect(page.getByRole('region', { name: 'Read-only session' })).toBeVisible();
-  await page.getByRole('region', { name: 'Read-only session' }).getByRole('button', { name: 'dismiss ×', exact: true }).click();
-  // No section lists every raw history row by default.
-  await expect(pane(page).locator('.ticket-history')).toHaveCount(0);
-  await pane(page).getByLabel('every history row').check();
-  await expect(pane(page).locator('.ticket-history li')).toHaveCount(6);
-  await expect(pane(page).locator('ol.events')).toHaveCount(0);
-});
-
-test('tabs are kept in the URL, reachable by keyboard, and an unknown one opens events', async ({ page }) => {
+test('tabs URL, keyboard navigation, relations and system vs session holders', async ({ page }) => {
   await open(page, 'js-dev');
   const bar = tabs(page);
-  // Both comments are markers on the timeline, so there is no comments tab.
   await expect(bar.getByRole('tab')).toHaveText(['events', 'details', 'input / result', 'relations 2', 'body', 'raw']);
   await expect(bar.getByRole('tab', { name: 'events' })).toHaveAttribute('aria-selected', 'true');
   await bar.getByRole('tab', { name: 'events' }).focus();
@@ -262,7 +246,6 @@ test('tabs are kept in the URL, reachable by keyboard, and an unknown one opens 
   const panel = pane(page).getByRole('tabpanel');
   await expect(panel.getByLabel('input')).toContainText('implement');
   await expect(panel.getByLabel('result')).toContainText('go test ./...');
-  // Long output is collapsed behind its first line.
   const output = panel.getByLabel('result').locator('details').first();
   await expect(output).not.toHaveAttribute('open');
   await output.locator('summary').click();
@@ -277,25 +260,37 @@ test('tabs are kept in the URL, reachable by keyboard, and an unknown one opens 
   await expect(bar.getByRole('tab', { name: 'events' })).toHaveAttribute('aria-selected', 'true');
   await bar.getByRole('tab', { name: 'body' }).click();
   await expect(pane(page).getByRole('tabpanel')).toContainText('Implement the widget.');
-});
 
-test('relations list each ticket with its status and how long it took', async ({ page }) => {
-  await open(page, 'js-dev', '&tab=relations');
+  // Relations tab links to parent and blocked tickets.
+  await bar.getByRole('tab', { name: /^relations/ }).click();
   const rel = pane(page).getByLabel('Ticket relationships', { exact: true });
   await expect(rel.getByRole('region', { name: 'parent' })).toContainText('pr-work for #7');
   await expect(rel.getByRole('region', { name: 'parent' })).toContainText('so far');
-  // js-live is blocked by js-dev, so it is a ticket js-dev blocks.
   const blocked = rel.getByRole('region', { name: 'blocks', exact: true });
   await expect(blocked).toContainText('Review #7');
   await expect(blocked.locator('.ticket-status')).toHaveAttribute('aria-label', 'in_progress');
   await blocked.getByRole('button', { name: /Review #7/ }).click();
   await expect(page).toHaveURL(/inspect=js-live/);
+
+  // Session holder is a button; system/admin holders are plain text (JOB-234).
+  await openTab(page, 'details');
+  await expect(facts(page).locator('div').filter({ hasText: /^holder/ }).getByRole('button', { name: 'js-s-3' })).toBeVisible();
+  for (const [id, name] of [
+    ['js-auto', 'controller'],
+    ['js-admin', 'admin'],
+  ]) {
+    await page.goto(`./?view=trace&ref=js-run&inspect=${id}`);
+    await openTab(page, 'details');
+    const holder = facts(page).locator('div').filter({ hasText: /^holder/ });
+    await expect(holder).toContainText(name);
+    await expect(holder.getByRole('button')).toHaveCount(0);
+    await expect(pane(page).locator('button.watch-session')).toHaveCount(0);
+  }
 });
 
-test('an open step in a turn says what it is doing now, with the tool', async ({ page }) => {
+test('open step, human hold, deferral, script, batch and run progress render', async ({ page }) => {
   await open(page, 'js-live');
-  const now = pane(page).getByLabel('Now', { exact: true });
-  await expect(now).toContainText('turn running: go test ./...');
+  await expect(pane(page).getByLabel('Now', { exact: true })).toContainText('turn running: go test ./...');
   await openTab(page, 'details');
   const holder = facts(page).locator('div').filter({ hasText: /^holder/ });
   await expect(holder).toContainText('js-s-3');
@@ -305,37 +300,31 @@ test('an open step in a turn says what it is doing now, with the tool', async ({
   await holder.getByRole('button', { name: 'js-s-3' }).click();
   await expect(page.getByRole('region', { name: 'Read-only session' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'session', selected: true })).toBeVisible();
-});
 
-test('a human hold, a deferral, a controller-run step and a batch each render', async ({ page }) => {
-  await open(page, 'js-human');
+  await page.goto('./?view=trace&ref=js-run&inspect=js-human');
   await expect(pane(page).getByLabel('Now', { exact: true })).toContainText('question');
   await pane(page).getByRole('button', { name: 'read the question' }).click();
   await expect(page).toHaveURL(/tab=body/);
   await expect(pane(page).getByRole('tabpanel')).toContainText('Which base branch?');
 
-  await open(page, 'js-script');
+  await page.goto('./?view=trace&ref=js-run&inspect=js-script');
   const now = pane(page).getByLabel('Now', { exact: true });
   await expect(now).toContainText('deferred');
   await expect(now).toContainText('until');
-  // No session claimed it: no attempts fact and no holder.
   await openTab(page, 'details');
   await expect(facts(page).locator('div').filter({ hasText: /^attempts/ })).toHaveCount(0);
   await expect(facts(page).locator('div').filter({ hasText: /^holder/ })).toHaveCount(0);
   await pane(page).getByRole('tab', { name: 'input / result' }).click();
   await expect(pane(page).getByRole('tabpanel').getByLabel('input')).toContainText('merge.star:go');
 
-  await open(page, 'js-batch');
+  await page.goto('./?view=trace&ref=js-run&inspect=js-batch');
   await expect(pane(page).getByLabel('Now', { exact: true })).toContainText('running');
-  // Partial history is said, and what cannot be computed is left out.
   await openTab(page, 'details');
   await expect(pane(page).locator('.summary-note')).toContainText('not kept');
   await pane(page).getByRole('tab', { name: 'input / result' }).click();
   await expect(pane(page).getByRole('tabpanel').getByLabel('input')).toContainText('JOB-1, JOB-2');
-});
 
-test('a run shows its steps as progress and its inputs', async ({ page }) => {
-  await open(page, 'js-run');
+  await page.goto('./?view=trace&ref=js-run&inspect=js-run');
   await expect(pane(page).getByLabel('Now', { exact: true })).toContainText('running');
   await openTab(page, 'details');
   await expect(facts(page).locator('div').filter({ hasText: /^steps/ })).toContainText('1 of');
@@ -344,8 +333,13 @@ test('a run shows its steps as progress and its inputs', async ({ page }) => {
   await expect(pane(page).getByRole('tabpanel').getByLabel('input')).toContainText('pr-work');
 });
 
-test('choosing a bar on the chart opens the events tab on that entry', async ({ page }) => {
-  await open(page, 'js-run', '&tab=raw');
+test('bar click opens events, live update keeps tab/scroll and tabs fit viewports', { tag: '@mobile' }, async ({ page, isMobile }) => {
+  let late = false;
+  const make = (inspect) => {
+    const more = late ? { 'js-dev': [...comments['js-dev'], { id: 3, ticket_id: 'js-dev', author: 'x', body: 'late comment', created_at: at(1) }] } : comments;
+    return body(run, inspect, { comments: more });
+  };
+  await open(page, 'js-run', '&tab=raw', { make });
   const tl = page.getByRole('region', { name: 'Ticket timeline' });
   await showTimeline(page);
   await tl.locator('.tl-row').filter({ hasText: 'Implement #7' }).locator('.tl-seg[data-state="retry"]').click();
@@ -355,63 +349,37 @@ test('choosing a bar on the chart opens the events tab on that entry', async ({ 
   const chosen = pane(page).locator('ol.events > li.chosen');
   await expect(chosen).toHaveCount(1);
   await expect(chosen).toContainText('failed attempt');
-  // The detail under the chart is the pane: no second description.
   await expect(page.getByLabel('Timeline of js-dev')).toHaveCount(0);
-});
 
-test('tabs do not overflow and no page scrolls sideways', async ({ page }) => {
-  for (const width of [390, 700, 1000]) {
-    await page.setViewportSize({ width, height: 800 });
-    await open(page, 'js-dev');
-    const bar = await tabs(page).boundingBox();
-    const view = page.viewportSize().width;
-    expect(bar.x + bar.width).toBeLessThanOrEqual(view + 1);
-    for (const tab of await tabs(page).getByRole('tab').all()) {
-      const box = await tab.boundingBox();
-      expect(box.x + box.width).toBeLessThanOrEqual(view + 1);
-      // A tap target, not a sliver.
-      expect(box.height).toBeGreaterThanOrEqual(22);
-    }
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
-  }
-});
-
-test('a live update keeps the chosen tab and the scroll position', async ({ page }) => {
-  let late = false;
-  const make = (inspect) => {
-    // Once the test flips it, the step has one more comment.
-    const more = late ? { 'js-dev': [...comments['js-dev'], { id: 3, ticket_id: 'js-dev', author: 'x', body: 'late comment', created_at: at(1) }] } : comments;
-    return body(run, inspect, { comments: more });
-  };
-  await open(page, 'js-dev', '&tab=relations', { make });
+  // Live update keeps chosen tab and scroll position.
+  await tabs(page).getByRole('tab', { name: /^relations/ }).click();
   await expect(tabs(page).getByRole('tab', { name: 'comments 1' })).toHaveCount(0);
   const scroller = page.locator('.work');
   await scroller.evaluate((el) => el.scrollBy(0, 120));
   const before = await scroller.evaluate((el) => el.scrollTop);
   late = true;
-  // A comment past the timeline's markers (not yet one) goes to the comments tab.
   await expect(tabs(page).getByRole('tab', { name: 'comments 1' })).toBeVisible();
   await expect(page).toHaveURL(/tab=relations/);
   await expect(tabs(page).getByRole('tab', { name: /^relations/ })).toHaveAttribute('aria-selected', 'true');
   expect(await scroller.evaluate((el) => el.scrollTop)).toBe(before);
   await tabs(page).getByRole('tab', { name: 'comments 1' }).click();
   await expect(pane(page).locator('.ticket-comment')).toContainText('late comment');
-});
 
-test('a system holder is plain text, a session holder is a button (JOB-234)', async ({ page }) => {
-  for (const [id, name] of [
-    ['js-auto', 'controller'],
-    ['js-admin', 'admin'],
-  ]) {
-    await open(page, id);
-    await openTab(page, 'details');
-    const holder = facts(page).locator('div').filter({ hasText: /^holder/ });
-    await expect(holder).toContainText(name);
-    await expect(holder.getByRole('button')).toHaveCount(0);
-    await expect(pane(page).locator('button.watch-session')).toHaveCount(0);
+  // Tabs fit and page never scrolls sideways across viewports.
+  const widths = isMobile ? [page.viewportSize().width] : [390, 700, 1000];
+  for (const width of widths) {
+    if (!isMobile) {
+      await page.setViewportSize({ width, height: 800 });
+      await showDetails(page);
+    }
+    const bar = await tabs(page).boundingBox();
+    const view = page.viewportSize().width;
+    expect(bar.x + bar.width).toBeLessThanOrEqual(view + 1);
+    for (const tab of await tabs(page).getByRole('tab').all()) {
+      const box = await tab.boundingBox();
+      expect(box.x + box.width).toBeLessThanOrEqual(view + 1);
+      expect(box.height).toBeGreaterThanOrEqual(22);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   }
-  await open(page, 'js-live');
-  await openTab(page, 'details');
-  await expect(facts(page).locator('div').filter({ hasText: /^holder/ }).getByRole('button', { name: 'js-s-3' })).toBeVisible();
 });

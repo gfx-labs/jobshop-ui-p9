@@ -17,7 +17,7 @@ async function mockAttention(page, items) {
   );
 }
 
-test('one live connection serves every view and survives navigation', async ({ page, isMobile }) => {
+test('one live connection serves every view and survives navigation', { tag: '@mobile' }, async ({ page, isMobile }) => {
   const live = [];
   page.on('request', (req) => {
     if (new URL(req.url()).pathname.endsWith('/api/live')) live.push(req.url());

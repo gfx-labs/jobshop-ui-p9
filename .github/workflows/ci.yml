@@ -8,57 +8,10 @@ on:
 permissions:
   contents: read
 
+env:
+  BACKEND_REF: 5aefbf8a64c8b9dda0ffcaba0d10000e6d194955
+
 jobs:
-  e2e:
-    needs: ui
-    runs-on: talos-metal-gfx-public
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
-        with:
-          name: desk-ui
-          path: ui/dist
-      - uses: actions/checkout@v5
-        with:
-          repository: gfx-labs/jobshop
-          ref: 5aefbf8a64c8b9dda0ffcaba0d10000e6d194955
-          path: backend
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: backend/go.mod
-          cache: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      # The test binary is the ACP test agent that chat sessions run.
-      - run: |
-          cd backend
-          go run ./pkg/transport/rpc/rpcschema/cmd/deskgen
-          cmp pkg/transport/rpc/rpcschema/rpc.d.ts ../packages/jobshop-client/rpc.d.ts
-          go build -o "$RUNNER_TEMP/jobshop" ./cmd/jobshop
-          go test -c -o "$RUNNER_TEMP/control.test" ./pkg/orchestration/control
-      - run: npm --prefix ui ci
-      - run: npx playwright install --with-deps chromium
-        working-directory: ui
-      - name: desk e2e
-        working-directory: ui
-        env:
-          JOBSHOP_BIN: ${{ runner.temp }}/jobshop
-          FAKE_AGENT_BIN: ${{ runner.temp }}/control.test
-        run: node e2e/run-isolated.mjs
-      # The trace, search and layout specs on a controller of their own (JOB-213).
-      - name: desk e2e (trace)
-        working-directory: ui
-        env:
-          JOBSHOP_BIN: ${{ runner.temp }}/jobshop
-          FAKE_AGENT_BIN: ${{ runner.temp }}/control.test
-        run: node e2e/run-isolated.mjs trace
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: e2e-results
-          path: ui/test-results
-          if-no-files-found: ignore
   ui:
     runs-on: talos-metal-gfx-public-small
     defaults:
@@ -79,8 +32,68 @@ jobs:
       - name: e2e preflight sample
         run: node e2e/affected.mjs --files ui/src/screens/Chat.tsx | grep -x message-headers.spec.js
       - run: npm run build
-      - uses: actions/upload-artifact@v4
+
+  e2e:
+    runs-on: talos-metal-gfx-public
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          name: desk-ui
-          path: ui/dist
-          if-no-files-found: error
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Cache compiled backend binaries
+        id: backend-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/backend-cache
+          key: jobshop-backend-${{ runner.os }}-${{ runner.arch }}-${{ env.BACKEND_REF }}
+      - uses: actions/checkout@v5
+        if: steps.backend-cache.outputs.cache-hit != 'true'
+        with:
+          repository: gfx-labs/jobshop
+          ref: ${{ env.BACKEND_REF }}
+          path: backend
+      - uses: actions/setup-go@v6
+        if: steps.backend-cache.outputs.cache-hit != 'true'
+        with:
+          go-version-file: backend/go.mod
+          cache: true
+          cache-dependency-path: backend/go.sum
+      # The test binary is the ACP test agent that chat sessions run.
+      - name: Build backend binaries
+        if: steps.backend-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/backend-cache"
+          cd backend
+          go run ./pkg/transport/rpc/rpcschema/cmd/deskgen
+          cp pkg/transport/rpc/rpcschema/rpc.d.ts "$RUNNER_TEMP/backend-cache/rpc.d.ts"
+          go build -o "$RUNNER_TEMP/backend-cache/jobshop" ./cmd/jobshop
+          go test -c -o "$RUNNER_TEMP/backend-cache/control.test" ./pkg/orchestration/control
+      - name: Verify rpc.d.ts matches pinned backend
+        run: cmp "$RUNNER_TEMP/backend-cache/rpc.d.ts" packages/jobshop-client/rpc.d.ts
+      - name: Read Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('./ui/package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browser
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.version }}
+      - run: npm --prefix ui ci && npm --prefix ui run build
+      - name: Install Chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx --prefix ui playwright install chromium
+      - name: desk e2e
+        working-directory: ui
+        env:
+          JOBSHOP_BIN: ${{ runner.temp }}/backend-cache/jobshop
+          FAKE_AGENT_BIN: ${{ runner.temp }}/backend-cache/control.test
+        run: node e2e/run-isolated.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-results
+          path: ui/test-results
+          if-no-files-found: ignore

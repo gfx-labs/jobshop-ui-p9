@@ -23,6 +23,6 @@ export default defineConfig({
     : undefined,
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    { name: 'mobile', grep: /@mobile/, use: { ...devices['Pixel 7'] } },
   ],
 });

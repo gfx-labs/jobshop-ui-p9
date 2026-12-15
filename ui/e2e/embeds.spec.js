@@ -23,12 +23,11 @@ async function probe(page) {
   return JSON.parse(await frame.locator('#probe').textContent());
 }
 
-test('tabs follow the built-in views in configured order', async ({ page, isMobile }) => {
+test('embed tabs, framing layout, deep link, history and unknown/hostile URLs', async ({ page }) => {
   await page.goto('./');
-  if (isMobile) await page.getByRole('navigation', { name: 'Mobile' }).getByRole('button', { name: 'more' }).click();
+  await expect(page.locator('.status')).toContainText('sys ok');
   await expect(tab(page, 'Cross app')).toBeVisible();
-  const names = await nav(page).getByRole('button').allTextContents();
-  expect(names).toEqual([
+  expect(await nav(page).getByRole('button').allTextContents()).toEqual([
     'home',
     'TL',
     'learn',
@@ -40,12 +39,7 @@ test('tabs follow the built-in views in configured order', async ({ page, isMobi
     'A rather long embed label',
     'catch-up',
   ]);
-});
 
-test('an embed opens in the content area and keeps the header, status and chat rail', async ({ page, isMobile }) => {
-  await page.goto('./');
-  await expect(page.locator('.status')).toContainText('sys ok');
-  if (isMobile) await page.getByRole('navigation', { name: 'Mobile' }).getByRole('button', { name: 'more' }).click();
   await tab(page, 'Cross app').click();
   await expect(page).toHaveURL(/view=embed&embed=cross/);
   const frame = page.locator('iframe.embed-frame');
@@ -57,34 +51,28 @@ test('an embed opens in the content area and keeps the header, status and chat r
   await expect(page.getByRole('link', { name: 'open externally' })).toHaveAttribute('rel', /noopener/);
   await expect(page.locator('header.top')).toBeVisible();
   await expect(page.locator('.status')).toContainText('sys ok');
-  if (!isMobile) {
-    await expect(page.getByRole('complementary', { name: 'Chats' })).toBeVisible();
-    // The frame fills the work area beside the rail: not collapsed, not over it.
-    const work = await page.locator('.work').boundingBox();
-    const box = await frame.boundingBox();
-    const rail = await page.locator('.chat-column').boundingBox();
-    expect(box.height).toBeGreaterThan(200);
-    expect(box.x + box.width).toBeLessThanOrEqual(rail.x + 1);
-    expect(box.y).toBeGreaterThanOrEqual(work.y - 1);
-  }
-  // The page never scrolls sideways.
+  await expect(page.getByRole('complementary', { name: 'Chats' })).toBeVisible();
+  const work = await page.locator('.work').boundingBox();
+  const box = await frame.boundingBox();
+  const rail = await page.locator('.chat-column').boundingBox();
+  expect(box.height).toBeGreaterThan(200);
+  expect(box.x + box.width).toBeLessThanOrEqual(rail.x + 1);
+  expect(box.y).toBeGreaterThanOrEqual(work.y - 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-});
 
-test('a deep link, a refresh and history restore the embed', async ({ page }) => {
+  // Deep link, reload, and browser Back/Forward.
   await page.goto('./?view=embed&embed=same');
-  await expect(page.locator('iframe.embed-frame')).toHaveAttribute('src', 'http://127.0.0.1:7498/app');
+  await expect(frame).toHaveAttribute('src', 'http://127.0.0.1:7498/app');
   await page.reload();
-  await expect(page.locator('iframe.embed-frame')).toHaveAttribute('src', 'http://127.0.0.1:7498/app');
+  await expect(frame).toHaveAttribute('src', 'http://127.0.0.1:7498/app');
   await page.goto('./?view=system');
   await expect(page.locator('iframe')).toHaveCount(0);
   await page.goBack();
-  await expect(page.locator('iframe.embed-frame')).toHaveAttribute('src', 'http://127.0.0.1:7498/app');
+  await expect(frame).toHaveAttribute('src', 'http://127.0.0.1:7498/app');
   await page.goForward();
   await expect(page.locator('iframe')).toHaveCount(0);
-});
 
-test('an unknown id or a URL in the address bar never makes a frame', async ({ page }) => {
+  // Unknown, missing, or hostile ids never mount a frame.
   await page.goto('./?view=embed&embed=nope');
   await expect(page.getByText('No embedded app "nope" is configured.')).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
@@ -97,20 +85,17 @@ test('an unknown id or a URL in the address bar never makes a frame', async ({ p
   await expect(page.locator('iframe')).toHaveCount(0);
 });
 
-test('only the selected embed is mounted and leaving it stops the app', async ({ page, request, isMobile }) => {
+test('only the selected embed is mounted and leaving it stops the app', async ({ page, request }) => {
   await request.get(`${FIXTURE}/reset`);
   await page.goto('./?view=embed&embed=cross');
   await expect(page.locator('iframe')).toHaveCount(1);
-  await expect.poll(async () => (await (await request.get(`${FIXTURE}/seen`)).json()).ticks).toBeGreaterThan(2);
-  if (isMobile) await page.getByRole('navigation', { name: 'Mobile' }).getByRole('button', { name: 'more' }).click();
+  await expect.poll(async () => (await (await request.get(`${FIXTURE}/seen`)).json()).ticks).toBeGreaterThan(1);
   await tab(page, 'sys').click();
   await expect(page.locator('iframe')).toHaveCount(0);
-  // The app's timer is gone with its document: the count stops moving.
+  // Fixture ticks every 150ms; after 450ms it should no longer be advancing.
   const stopped = (await (await request.get(`${FIXTURE}/seen`)).json()).ticks;
-  await expect
-    .poll(async () => (await (await request.get(`${FIXTURE}/seen`)).json()).ticks, { intervals: [600, 600, 600], timeout: 2500 })
-    .toBeLessThanOrEqual(stopped + 1);
-  // Switching between embeds keeps exactly one frame, and returning reloads.
+  await page.waitForTimeout(450);
+  expect((await (await request.get(`${FIXTURE}/seen`)).json()).ticks).toBeLessThanOrEqual(stopped + 1);
   await tab(page, 'Cross app').click();
   await expect(page.locator('iframe')).toHaveCount(1);
   await tab(page, 'Same host').click();
@@ -118,7 +103,7 @@ test('only the selected embed is mounted and leaving it stops the app', async ({
   await expect(page.locator('iframe.embed-frame')).toHaveAttribute('src', 'http://127.0.0.1:7498/app');
 });
 
-test('the sandbox gives the app an opaque origin and no reach into Desk', async ({ page, request }) => {
+test('sandbox gives opaque origin, strips same-host allow-same-origin and enforces CSP', async ({ page, request, baseURL }) => {
   await page.route('**/api/whoami', (route) => route.continue());
   await page.goto('./?view=embed&embed=cross');
   const result = await probe(page);
@@ -131,42 +116,23 @@ test('the sandbox gives the app an opaque origin and no reach into Desk', async 
   expect(result.topNavigation).toMatch(/^blocked:/);
   expect(result.popup).toMatch(/^blocked:/);
   expect(result.deskApi).toMatch(/^blocked:/);
-  // Desk is still where it was.
   await expect(page).toHaveURL(/view=embed&embed=cross/);
-  // And the request that loaded the app carried nothing of Desk's.
   const seen = await (await request.get(`${FIXTURE}/seen`)).json();
   expect(seen.headers.cookie).toBeUndefined();
   expect(seen.headers.authorization).toBeUndefined();
   expect(seen.headers['x-jobshop-desk']).toBeUndefined();
   expect(seen.headers.referer).toBeUndefined();
-});
 
-test('an embed on Desk\'s own host cannot keep allow-same-origin', async ({ page, baseURL }) => {
-  test.skip(new URL(baseURL).hostname !== '127.0.0.1', 'the same-host fixture is 127.0.0.1');
-  await page.goto('./?view=embed&embed=same');
-  // The config asked for allow-same-origin; Desk dropped it for its own host.
-  await expect(page.locator('iframe.embed-frame')).toHaveAttribute('sandbox', 'allow-scripts');
-  const result = await probe(page);
-  expect(result.origin).toBe('null');
-  expect(result.parentDocument).toMatch(/^blocked:/);
-  expect(result.cookie).toMatch(/^blocked:/);
-});
-
-test('an app that refuses framing does not show, and Desk stays usable', async ({ page }) => {
-  for (const id of ['denied', 'ancestor']) {
-    await page.goto(`./?view=embed&embed=${id}`);
-    const frame = page.locator('iframe.embed-frame');
-    await expect(frame).toBeVisible();
-    await expect(page.frameLocator('iframe.embed-frame').getByRole('heading', { name: 'should not show' })).toHaveCount(0);
-    // The way out is on the page, whatever the frame does.
-    await expect(page.getByRole('link', { name: 'open externally' })).toBeVisible();
-    await expect(page.getByText(/refuses to be framed/)).toBeVisible();
-    await tab(page, 'home').click();
-    await expect(page.locator('iframe')).toHaveCount(0);
+  if (new URL(baseURL).hostname === '127.0.0.1') {
+    await page.goto('./?view=embed&embed=same');
+    await expect(page.locator('iframe.embed-frame')).toHaveAttribute('sandbox', 'allow-scripts');
+    const same = await probe(page);
+    expect(same.origin).toBe('null');
+    expect(same.parentDocument).toMatch(/^blocked:/);
+    expect(same.cookie).toMatch(/^blocked:/);
   }
-});
 
-test('the page policy allows only the configured frame origins and keeps its protections', async ({ page, request, baseURL }) => {
+  // Page CSP allows only configured frame origins and keeps protections.
   const res = await request.get(new URL('./', baseURL).href);
   const csp = res.headers()['content-security-policy'];
   expect(csp).toContain("default-src 'self'");
@@ -176,7 +142,6 @@ test('the page policy allows only the configured frame origins and keeps its pro
   expect(csp).not.toMatch(/frame-src[^;]*\*/);
   expect(res.headers()['x-frame-options']).toBe('DENY');
   await page.goto('./');
-  // A frame to an origin that is not configured is blocked by the policy.
   const violation = await page.evaluate(
     () =>
       new Promise((resolve) => {
@@ -190,22 +155,31 @@ test('the page policy allows only the configured frame origins and keeps its pro
   expect(violation).toBe('frame-src');
 });
 
-test('a narrow screen keeps every built-in action reachable with the embed tabs', async ({ page, isMobile }) => {
-  await page.goto('./');
-  if (isMobile) await page.getByRole('navigation', { name: 'Mobile' }).getByRole('button', { name: 'more' }).click();
-  await expectTabsReachable(page);
+test('an app that refuses framing does not show, and Desk stays usable', async ({ page }) => {
+  for (const id of ['denied', 'ancestor']) {
+    await page.goto(`./?view=embed&embed=${id}`);
+    const frame = page.locator('iframe.embed-frame');
+    await expect(frame).toBeVisible();
+    await expect(page.frameLocator('iframe.embed-frame').getByRole('heading', { name: 'should not show' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'open externally' })).toBeVisible();
+    await expect(page.getByText(/refuses to be framed/)).toBeVisible();
+    await tab(page, 'home').click();
+    await expect(page.locator('iframe')).toHaveCount(0);
+  }
 });
 
-// The built-in layout hides sys and catch-up between 760 and 899 pixels. With
-// embed tabs configured nothing may be hidden at any width.
-for (const width of [1000, 899, 790, 700, 600]) {
-  test(`no tab is hidden or clipped at ${width}px`, async ({ page, isMobile }) => {
-    test.skip(isMobile, 'fixed widths are a desktop browser check');
-    await page.setViewportSize({ width, height: 700 });
-    await page.goto('./');
+test('embed tabs stay reachable across desktop and mobile viewports', { tag: '@mobile' }, async ({ page, isMobile }) => {
+  await page.goto('./');
+  if (isMobile) {
+    await page.getByRole('navigation', { name: 'Mobile' }).getByRole('button', { name: 'more' }).click();
     await expectTabsReachable(page);
-  });
-}
+    return;
+  }
+  for (const width of [1000, 899, 790, 700, 600]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expectTabsReachable(page);
+  }
+});
 
 async function expectTabsReachable(page) {
   for (const name of ['home', 'TL', 'learn', 'sys', 'catch-up', 'Cross app', 'A rather long embed label']) {

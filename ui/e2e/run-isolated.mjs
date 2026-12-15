@@ -16,7 +16,7 @@
 // test agent that chat sessions run (docs/verify/desk-after-react.md).
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -67,9 +67,9 @@ function start(name, command, args, opts = {}) {
 }
 
 async function until(what, check) {
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 600; i++) {
     if (await check()) return;
-    await delay(200);
+    await delay(50);
   }
   throw new Error(`timed out waiting for ${what}`);
 }
@@ -93,8 +93,9 @@ async function stop() {
   rmSync(dir, { recursive: true, force: true });
 }
 
+const playwrightBin = join(ui, 'node_modules', '.bin', 'playwright');
 function playwright(args, extraEnv = {}) {
-  return spawnSync('npx', ['playwright', 'test', ...args], {
+  return spawnSync(playwrightBin, ['test', ...args], {
     cwd: ui,
     stdio: 'inherit',
     env: { ...env, DESK_URL: desk, DESK_MUTATE: '1', DESK_LINK_WORKFLOW: 'link-acceptance', DESK_AGENT_DIR: work, ...extraEnv },
@@ -162,15 +163,13 @@ desk:
   // Spec names on the command line run just those, in the same groups.
   const wanted = requested.length ? requested : groups.defaults;
   const pick = (group) => group.filter((spec) => wanted.includes(spec));
+  const workers = String(Number(process.env.E2E_WORKERS) || Math.min(4, Math.max(2, availableParallelism())));
   code = 0;
-  const shared = pick(groups.shared);
-  if (shared.length) code = playwright([...shared, '--workers=2']);
-  // It scales the shared worker pool, so the two projects run one at a time.
+  const parallel = [...pick(groups.mocked), ...pick(groups.shared)];
+  if (parallel.length) code = playwright([...parallel, `--workers=${workers}`]);
+  // It scales the shared worker pool, so it runs one worker at a time.
   const pool = pick(groups.poolControls);
   if (code === 0 && pool.length) code = playwright([...pool, '--workers=1']);
-  // After the pool spec: its RPCs timed out once the trace group had run.
-  const trace = pick(groups.trace);
-  if (code === 0 && trace.length) code = playwright([...trace, '--workers=2']);
   // The reload spec rewrites this root's config and reloads it, so it runs
   // alone, after the others.
   const reload = pick(groups.reload);

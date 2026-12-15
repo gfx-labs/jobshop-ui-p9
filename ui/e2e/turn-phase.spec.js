@@ -22,7 +22,7 @@ async function openChat(page, isMobile, id) {
   if (isMobile) await page.getByRole('navigation', { name: 'Mobile' }).getByRole('button', { name: 'chats', exact: true }).click();
 }
 
-test('the indicator follows thinking, tool and reply, and clears when the turn ends', async ({ page, request, isMobile }) => {
+test('the indicator follows thinking, tool and reply, and clears when the turn ends', { tag: '@mobile' }, async ({ page, request, isMobile }) => {
   test.setTimeout(45_000);
   const tag = 'ph' + crypto.randomUUID().slice(0, 8);
   const name = 'phase-' + tag;

@@ -8,7 +8,7 @@ test.skip(!process.env.DESK_MUTATE || !process.env.DESK_LINK_WORKFLOW, 'set DESK
 const inside = (box, viewport) =>
   box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height;
 
-test('ticket menu: home row, trace card and relationship entry', async ({ page, request, baseURL, isMobile, context, browserName }) => {
+test('ticket menu: home row, trace card and relationship entry', { tag: '@mobile' }, async ({ page, request, baseURL, isMobile, context, browserName }) => {
   const call = async (method, data) => {
     const response = await request.post(new URL('api/rpc/' + method, baseURL).href, { headers: { 'X-Jobshop-Desk': '1' }, data });
     expect(response.ok(), await response.text()).toBeTruthy();

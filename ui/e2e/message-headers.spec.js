@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { showDetails, openTab } from './trace-view.js';
 
 // JOB-137: sender headers in chat and the read-only session viewer. Needs an
-// isolated controller with the ACP test agent (see chat-responsiveness.spec.js).
+// isolated controller with the ACP test agent.
 test.skip(!process.env.DESK_MUTATE, 'requires an isolated controller and the ACP test agent');
 
 async function post(request, path, data) {
@@ -11,7 +11,7 @@ async function post(request, path, data) {
   return response.json();
 }
 
-test('human and agent messages carry sender headers in chat and the session viewer', async ({ page, request, isMobile }) => {
+test('human and agent messages carry sender headers in chat and the session viewer', { tag: '@mobile' }, async ({ page, request, isMobile }) => {
   test.setTimeout(45_000);
   const name = 'headers-' + crypto.randomUUID();
   const session = await post(request, 'api/chat/manage', { action: 'new', name, text: 'first ' + name });

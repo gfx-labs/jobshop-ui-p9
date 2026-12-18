@@ -380,9 +380,11 @@ const Row = memo(function Row({
         {(message.messages || []).map((original) => (
           <div key={original.id} className="message">
             <Speaker label={senderOf(original.from) + ' · note'} side="human" title={'from ' + original.from} />
-            <div className="operator" data-message={original.id}>
-              {original.text}
-            </div>
+            <div
+              className="operator markdown"
+              data-message={original.id}
+              dangerouslySetInnerHTML={{ __html: md(original.text || '') }}
+            />
             <ThreadLinks
               anchored={threadsFor(undefined, original.id)}
               onOpenThread={onOpenThread}

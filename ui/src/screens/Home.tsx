@@ -13,7 +13,7 @@ import { useDeskRoute, useUrlText } from '../lib/route.ts';
 import { useShortcuts } from '../lib/shortcuts.ts';
 import { state as ticketState, statusLetter } from '../lib/trace.ts';
 import { answer, attach, discuss, openChatSession, openTrace, toggleSince, triage } from '../state/actions.ts';
-import { attention, lastFocusAtom, nowAtom, truncatedAtom } from '../state/live.ts';
+import { attention, chatPoolAtom, chatPoolsAtom, lastFocusAtom, nowAtom, truncatedAtom } from '../state/live.ts';
 import {
   busyAtom,
   chatListAtom,
@@ -421,6 +421,8 @@ const FlightRow = memo(function FlightRow({ row, now }: { row: Flight; now: numb
 
 function Rooms() {
   const chats = useAtomValue(chatListAtom);
+  const defaultPool = useAtomValue(chatPoolAtom);
+  const chatPools = useAtomValue(chatPoolsAtom);
   const collapsed = useAtomValue(collapsedAtom).rooms;
   const now = minuteOf(useAtomValue(nowAtom));
   const [newRoomOpen, setNewRoomOpen] = useState(false);
@@ -443,7 +445,7 @@ function Rooms() {
     return { rooms: openRooms, threadsByParent: byParent };
   }, [chats]);
 
-  async function createRoom(opts: { name: string; pool: string; replyMode: 'mention' | 'always' }) {
+  async function createRoom(opts: { name: string; pool: string; replyMode: 'mention' | 'always'; prompt: string }) {
     setCreating(true);
     setRoomError('');
     try {
@@ -452,8 +454,11 @@ function Rooms() {
         name: opts.name,
         pool: opts.pool || undefined,
         reply_mode: opts.replyMode,
+        prompt: opts.prompt || undefined,
       });
-      const fields = info.ticket?.fields as { key?: string; reply_mode?: string; suspended?: boolean } | undefined;
+      const fields = info.ticket?.fields as
+        | { key?: string; reply_mode?: string; prompt?: string; suspended?: boolean }
+        | undefined;
       setNewRoomOpen(false);
       openChatSession({
         id: info.id,
@@ -463,6 +468,7 @@ function Rooms() {
         named: true,
         room: true,
         reply_mode: fields?.reply_mode || opts.replyMode,
+        prompt: fields?.prompt || opts.prompt || undefined,
         alive: info.alive,
         state: info.busy ? 'working' : fields?.suspended ? 'suspended' : 'idle',
         updated: info.ticket?.updated_at || new Date().toISOString(),
@@ -487,7 +493,13 @@ function Rooms() {
           }}
         >
           <Popover.Trigger disabled={creating}>new room</Popover.Trigger>
-          <NewRoom onCreate={(opts) => void createRoom(opts)} busy={creating} error={roomError} />
+          <NewRoom
+            pools={chatPools}
+            defaultPool={defaultPool}
+            onCreate={(opts) => void createRoom(opts)}
+            busy={creating}
+            error={roomError}
+          />
         </Popover.Root>
         <span className="push-right muted">{rooms.length}</span>
       </div>

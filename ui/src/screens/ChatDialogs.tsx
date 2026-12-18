@@ -27,6 +27,7 @@ const byRecent = (a: ChatInfo, b: ChatInfo) =>
 const chatSearch: SearchSpec<ChatInfo> = {
   fields: [
     { name: 'title', weight: 3, get: (chat) => chat.title },
+    { name: 'pool', weight: 1.5, get: (chat) => chat.pool || '' },
     { name: 'key', weight: 1, get: (chat) => chat.key },
     { name: 'type', weight: 0.5, get: chatType },
   ],
@@ -35,50 +36,85 @@ const chatSearch: SearchSpec<ChatInfo> = {
 };
 
 export function NewChat({
+  pools = [],
+  defaultPool = '',
   onStart,
   finalFocus,
 }: {
-  onStart: (name: string) => void;
+  pools?: string[];
+  defaultPool?: string;
+  onStart: (name: string, pool: string) => void;
   finalFocus: () => HTMLElement | boolean | null;
 }) {
   const [draftName, setDraftName] = useState('');
+  const [draftPool, setDraftPool] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const selectedPool = draftPool || defaultPool || pools[0] || '';
   return (
     <Popover.Portal>
       <Popover.Positioner side="bottom" align="start" sideOffset={4} collisionPadding={8} className="z-20">
         <Popover.Popup
-          className="m-0 w-[min(320px,calc(100vw-2*var(--space-3)))] p-2u text-compact border border-column bg-paper text-inherit"
+          className="m-0 w-[min(340px,calc(100vw-2*var(--space-3)))] p-2u text-compact border border-column bg-paper text-inherit"
           aria-label="New chat"
           initialFocus={input}
           finalFocus={finalFocus}
         >
           <form
-            className="flex items-center gap-2u"
+            className="flex flex-col gap-2u"
             onSubmit={(event) => {
               event.preventDefault();
               const chosen = draftName.trim();
               if (!chosen) return;
               setDraftName('');
-              onStart(chosen);
+              onStart(chosen, selectedPool);
             }}
           >
-            <label htmlFor="new-chat-name">name</label>
-            <input
-              id="new-chat-name"
-              ref={input}
-              className="min-w-0 flex-1 w-0 py-1u px-2u min-h-ctl"
-              value={draftName}
-              onChange={(e) => setDraftName(e.target.value)}
-              maxLength={120}
-              placeholder="ops"
-              required
-            />
-            <button type="submit" className="min-h-ctl">
-              start
-            </button>
-            <Popover.Close type="button" className="min-h-ctl">
-              cancel
-            </Popover.Close>
+            <div className="flex items-center gap-2u">
+              <label htmlFor="new-chat-name">name</label>
+              <input
+                id="new-chat-name"
+                ref={input}
+                className="min-w-0 flex-1 w-0 py-1u px-2u min-h-ctl"
+                value={draftName}
+                onChange={(e) => setDraftName(e.target.value)}
+                maxLength={120}
+                placeholder="ops"
+                required
+              />
+              {pools.length <= 1 && (
+                <>
+                  <button type="submit" className="min-h-ctl">
+                    start
+                  </button>
+                  <Popover.Close type="button" className="min-h-ctl">
+                    cancel
+                  </Popover.Close>
+                </>
+              )}
+            </div>
+            {pools.length > 1 && (
+              <div className="flex items-center gap-2u">
+                <label htmlFor="new-chat-pool">pool</label>
+                <select
+                  id="new-chat-pool"
+                  className="min-w-0 flex-1 py-1u px-2u min-h-ctl mono"
+                  value={selectedPool}
+                  onChange={(e) => setDraftPool(e.target.value)}
+                >
+                  {pools.map((pool) => (
+                    <option key={pool} value={pool}>
+                      {pool}
+                    </option>
+                  ))}
+                </select>
+                <button type="submit" className="min-h-ctl">
+                  start
+                </button>
+                <Popover.Close type="button" className="min-h-ctl">
+                  cancel
+                </Popover.Close>
+              </div>
+            )}
           </form>
         </Popover.Popup>
       </Popover.Positioner>
@@ -87,23 +123,29 @@ export function NewChat({
 }
 
 export function NewRoom({
+  pools = [],
+  defaultPool = '',
   onCreate,
   busy = false,
   error = '',
 }: {
-  onCreate: (opts: { name: string; pool: string; replyMode: 'mention' | 'always' }) => void;
+  pools?: string[];
+  defaultPool?: string;
+  onCreate: (opts: { name: string; pool: string; replyMode: 'mention' | 'always'; prompt: string }) => void;
   busy?: boolean;
   error?: string;
 }) {
   const [draftName, setDraftName] = useState('');
   const [draftPool, setDraftPool] = useState('');
   const [replyMode, setReplyMode] = useState<'mention' | 'always'>('mention');
+  const [prompt, setPrompt] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const selectedPool = draftPool || defaultPool || pools[0] || '';
   return (
     <Popover.Portal>
       <Popover.Positioner side="bottom" align="start" sideOffset={4} collisionPadding={8} className="z-20">
         <Popover.Popup
-          className="m-0 w-[min(360px,calc(100vw-2*var(--space-3)))] p-3u text-compact border border-column bg-paper text-inherit"
+          className="m-0 w-[min(380px,calc(100vw-2*var(--space-3)))] p-3u text-compact border border-column bg-paper text-inherit"
           aria-label="New room"
           initialFocus={input}
         >
@@ -113,9 +155,15 @@ export function NewRoom({
               event.preventDefault();
               const chosen = draftName.trim();
               if (!chosen || busy) return;
-              onCreate({ name: chosen, pool: draftPool.trim(), replyMode });
+              onCreate({
+                name: chosen,
+                pool: (pools.length > 0 ? selectedPool : draftPool).trim(),
+                replyMode,
+                prompt: prompt.trim(),
+              });
               setDraftName('');
               setDraftPool('');
+              setPrompt('');
             }}
           >
             {error && (
@@ -124,7 +172,7 @@ export function NewRoom({
               </p>
             )}
             <div className="flex items-center gap-2u">
-              <label htmlFor="new-room-name" className="w-[46px] shrink-0">
+              <label htmlFor="new-room-name" className="w-[50px] shrink-0">
                 name
               </label>
               <input
@@ -139,19 +187,34 @@ export function NewRoom({
               />
             </div>
             <div className="flex items-center gap-2u">
-              <label htmlFor="new-room-pool" className="w-[46px] shrink-0">
+              <label htmlFor="new-room-pool" className="w-[50px] shrink-0">
                 pool
               </label>
-              <input
-                id="new-room-pool"
-                className="min-w-0 flex-1 w-0 py-1u px-2u min-h-ctl mono"
-                value={draftPool}
-                onChange={(e) => setDraftPool(e.target.value)}
-                placeholder="default chat pool"
-              />
+              {pools.length > 0 ? (
+                <select
+                  id="new-room-pool"
+                  className="min-w-0 flex-1 py-1u px-2u min-h-ctl mono"
+                  value={selectedPool}
+                  onChange={(e) => setDraftPool(e.target.value)}
+                >
+                  {pools.map((pool) => (
+                    <option key={pool} value={pool}>
+                      {pool}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id="new-room-pool"
+                  className="min-w-0 flex-1 w-0 py-1u px-2u min-h-ctl mono"
+                  value={draftPool}
+                  onChange={(e) => setDraftPool(e.target.value)}
+                  placeholder="default chat pool"
+                />
+              )}
             </div>
             <div className="flex items-center gap-2u">
-              <span className="w-[46px] shrink-0">mode</span>
+              <span className="w-[50px] shrink-0">mode</span>
               <button
                 type="button"
                 className={replyMode === 'mention' ? 'chosen min-h-ctl' : 'min-h-ctl'}
@@ -169,6 +232,19 @@ export function NewRoom({
                 always
               </button>
             </div>
+            <div className="flex flex-col gap-1u">
+              <label htmlFor="new-room-prompt" className="text-small muted">
+                room prompt (optional)
+              </label>
+              <textarea
+                id="new-room-prompt"
+                className="w-full min-h-[56px] max-h-[160px] resize-y"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                rows={2}
+                placeholder="Instructions for this room and its threads"
+              />
+            </div>
             <div className="flex items-center gap-2u pt-1u">
               <button type="submit" className="min-h-ctl" disabled={busy || !draftName.trim()}>
                 {busy ? 'creating…' : 'create room'}
@@ -181,6 +257,66 @@ export function NewRoom({
         </Popover.Popup>
       </Popover.Positioner>
     </Popover.Portal>
+  );
+}
+
+export function RoomPromptDialog({
+  open,
+  onOpenChange,
+  roomName,
+  initialPrompt,
+  busy = false,
+  onSave,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  roomName: string;
+  initialPrompt: string;
+  busy?: boolean;
+  onSave: (prompt: string) => Promise<boolean>;
+}) {
+  const [draft, setDraft] = useState(initialPrompt);
+  const [synced, setSynced] = useState(false);
+  if (open && !synced) {
+    setDraft(initialPrompt);
+    setSynced(true);
+  } else if (!open && synced) {
+    setSynced(false);
+  }
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 bg-[#0004] z-30" />
+        <Dialog.Popup
+          className="fixed z-31 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col gap-3u w-[min(520px,calc(100vw-24px))] max-h-[calc(100dvh-24px)] p-4u bg-paper text-inherit border border-column"
+          aria-label="Room prompt"
+        >
+          <strong className="text-compact">room prompt: # {roomName}</strong>
+          <label htmlFor="edit-room-prompt" className="text-small muted">
+            injected alongside the pool prompt for this room and its threads (leave blank to clear)
+          </label>
+          <textarea
+            id="edit-room-prompt"
+            className="w-full min-h-[120px] max-h-[50dvh] resize-y"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            rows={5}
+            placeholder="Room-specific instructions"
+          />
+          <div className="flex gap-4u">
+            <button
+              disabled={busy}
+              onClick={async () => {
+                if (await onSave(draft.trim())) onOpenChange(false);
+              }}
+            >
+              {busy ? 'saving…' : 'save prompt'}
+            </button>
+            <Dialog.Close>cancel</Dialog.Close>
+          </div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -398,6 +534,7 @@ export function ChatPicker({
                         </td>
                         <td className="py-[5px] px-page border-b border-rule wrap-anywhere text-muted">
                           {chatType(chat)}
+                          {chat.pool ? ' · ' + chat.pool : ''}
                           {chat.room && chat.reply_mode === 'mention' ? ' · @' : ''}
                         </td>
                         <td className="py-[5px] px-page border-b border-rule wrap-anywhere">

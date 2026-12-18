@@ -18,6 +18,7 @@ import type {
   HolderInfo,
   Ticket,
   IngestWorkersResult,
+  RoomBinding,
 } from "./rpc.js";
 export type * from "./rpc.js";
 export interface RequestOptions {
@@ -46,6 +47,7 @@ export interface ChatSession {
   root_seq?: number;
   root_message?: string;
   thread_count?: number;
+  bindings?: RoomBinding[];
   id: string;
   key: string;
   title: string;

@@ -379,7 +379,15 @@ const Row = memo(function Row({
       <>
         {(message.messages || []).map((original) => (
           <div key={original.id} className="message">
-            <Speaker label={senderOf(original.from) + ' · note'} side="human" title={'from ' + original.from} />
+            <Speaker
+              label={
+                (original.origin?.author || senderOf(original.from)) +
+                (original.origin?.gateway ? ` [${original.origin.gateway}]` : '') +
+                ' · note'
+              }
+              side="human"
+              title={'from ' + original.from}
+            />
             <div
               className="operator markdown"
               data-message={original.id}
@@ -411,7 +419,14 @@ const Row = memo(function Row({
           <>
             {(message.messages || []).map((original) => (
               <div key={original.id} className="message">
-                <Speaker label={senderOf(original.from)} side="human" title={'from ' + original.from} />
+                <Speaker
+                  label={
+                    (original.origin?.author || senderOf(original.from)) +
+                    (original.origin?.gateway ? ` [${original.origin.gateway}]` : '')
+                  }
+                  side="human"
+                  title={'from ' + original.from}
+                />
                 <div className="operator" data-message={original.id}>
                   {original.text}
                 </div>

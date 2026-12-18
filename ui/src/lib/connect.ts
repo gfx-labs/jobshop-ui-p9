@@ -27,7 +27,23 @@ function fromProtoEvent(ev: ProtoSessionEvent): SessionEvent {
     text: ev.text || undefined,
     images: ev.images.length ? ev.images.map((img) => ({ mime_type: img.mimeType, data: img.data })) : undefined,
     context: ev.context || undefined,
-    messages: ev.messages.length ? ev.messages.map((m) => ({ id: m.id, from: m.from, text: m.text })) : undefined,
+    messages: ev.messages.length
+      ? ev.messages.map((m) => ({
+          id: m.id,
+          from: m.from,
+          text: m.text,
+          origin: m.origin?.gateway
+            ? {
+                gateway: m.origin.gateway,
+                channel: m.origin.channel,
+                message_id: m.origin.messageId || undefined,
+                author: m.origin.author || undefined,
+                author_id: m.origin.authorId || undefined,
+              }
+            : undefined,
+          passive: m.passive || undefined,
+        }))
+      : undefined,
     raw_prompt: ev.rawPrompt || undefined,
     tool: ev.tool
       ? {
@@ -132,4 +148,30 @@ export function streamSessionConnect(
     }
   })();
   return close;
+}
+
+export async function bindRoomConnect(params: {
+  session: string;
+  gateway: string;
+  channel: string;
+  label?: string;
+  direction?: 'bidirectional' | 'inbound' | 'outbound';
+  relayHumans?: boolean;
+}) {
+  return deskRpc.bindRoom({
+    session: params.session,
+    gateway: params.gateway,
+    channel: params.channel,
+    label: params.label || '',
+    direction: params.direction || 'bidirectional',
+    relayHumans: params.relayHumans,
+  });
+}
+
+export async function unbindRoomConnect(params: { gateway: string; channel: string; session?: string }) {
+  return deskRpc.unbindRoom({
+    gateway: params.gateway,
+    channel: params.channel,
+    session: params.session || '',
+  });
 }

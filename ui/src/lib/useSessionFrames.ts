@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import type { SessionEvent } from '../../../packages/jobshop-client/rpc.js';
-import { client } from './api.ts';
+import { streamSessionConnect } from './connect.ts';
 
 export interface SessionStream {
   id: string | null;
@@ -67,7 +67,7 @@ export function useSessionFrames(id: string | null) {
       buffer = [];
       dispatch({ id, apply: (s) => ({ ...s, frames: [...s.frames, ...batch] }) });
     };
-    const close = client.session(
+    const close = streamSessionConnect(
       id,
       (event, kind) => {
         if (!live) return;

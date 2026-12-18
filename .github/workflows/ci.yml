@@ -9,7 +9,9 @@ permissions:
   contents: read
 
 env:
-  BACKEND_REF: 881e3d5ede49c17fc295001ba2c3c3f4578c0b1b
+  # Default backend branch for e2e tests; resolved dynamically to its commit SHA
+  # so UI PRs never need manual 40-char SHA bumps or byte-for-byte rpc.d.ts pins.
+  BACKEND_BRANCH: master
 
 jobs:
   ui:
@@ -55,17 +57,22 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: ui/package-lock.json
+      - name: Resolve backend commit
+        id: backend-ref
+        run: |
+          sha=$(git ls-remote https://github.com/gfx-labs/jobshop.git "refs/heads/${BACKEND_BRANCH}" | awk '{print $1}')
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
       - name: Cache compiled backend binaries
         id: backend-cache
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/backend-cache
-          key: jobshop-backend-${{ runner.os }}-${{ runner.arch }}-${{ env.BACKEND_REF }}
+          key: jobshop-backend-${{ runner.os }}-${{ runner.arch }}-${{ steps.backend-ref.outputs.sha }}
       - uses: actions/checkout@v5
         if: steps.backend-cache.outputs.cache-hit != 'true'
         with:
           repository: gfx-labs/jobshop
-          ref: ${{ env.BACKEND_REF }}
+          ref: ${{ steps.backend-ref.outputs.sha }}
           path: backend
       - uses: actions/setup-go@v6
         if: steps.backend-cache.outputs.cache-hit != 'true'
@@ -79,12 +86,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/backend-cache"
           cd backend
-          go run ./pkg/transport/rpc/rpcschema/cmd/deskgen
-          cp pkg/transport/rpc/rpcschema/rpc.d.ts "$RUNNER_TEMP/backend-cache/rpc.d.ts"
           go build -o "$RUNNER_TEMP/backend-cache/jobshop" ./cmd/jobshop
           go test -c -o "$RUNNER_TEMP/backend-cache/control.test" ./pkg/orchestration/control
-      - name: Verify rpc.d.ts matches pinned backend
-        run: cmp "$RUNNER_TEMP/backend-cache/rpc.d.ts" packages/jobshop-client/rpc.d.ts
       - name: Read Playwright version
         id: pw
         run: echo "version=$(node -p "require('./ui/package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"

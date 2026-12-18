@@ -569,7 +569,7 @@ export function ChatPicker({
   onSelect: (chat: ChatInfo) => void;
 }) {
   const [search, setSearch] = useState('');
-  const [tab, setTab] = useState<'recent' | 'rooms' | 'archived'>('recent');
+  const [tab, setTab] = useState<'rooms' | 'recent' | 'archived'>('rooms');
   const body = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const roomCount = useMemo(() => chats.filter((chat) => chat.state !== 'archived' && chat.room).length, [chats]);
@@ -593,7 +593,11 @@ export function ChatPicker({
         if (next) {
           setSearch('');
           setTab(
-            active?.state === 'archived' ? 'archived' : active?.room || active?.parent_session ? 'rooms' : 'recent',
+            active?.state === 'archived'
+              ? 'archived'
+              : active?.room || active?.parent_session || (!active && roomCount > 0)
+                ? 'rooms'
+                : 'recent',
           );
         }
         onOpenChange(next);
@@ -637,18 +641,18 @@ export function ChatPicker({
             </div>
             <div className="flex items-center gap-[5px] px-3u pb-[5px] border-b border-rule">
               <button
-                className={tab === 'recent' ? 'chosen' : undefined}
-                aria-pressed={tab === 'recent'}
-                onClick={() => setTab('recent')}
-              >
-                recent
-              </button>
-              <button
                 className={tab === 'rooms' ? 'chosen' : undefined}
                 aria-pressed={tab === 'rooms'}
                 onClick={() => setTab('rooms')}
               >
                 rooms ({roomCount})
+              </button>
+              <button
+                className={tab === 'recent' ? 'chosen' : undefined}
+                aria-pressed={tab === 'recent'}
+                onClick={() => setTab('recent')}
+              >
+                recent
               </button>
               <button
                 className={tab === 'archived' ? 'chosen' : undefined}

@@ -4,13 +4,14 @@
 // avoids double-decoding (so "%41" in a filter stays "%41").
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-export type View = 'home' | 'trace' | 'improvements' | 'system' | 'embed';
+export type View = 'home' | 'rooms' | 'trace' | 'improvements' | 'system' | 'embed';
 // The built-in navigation. 'embed' is a view too, but its tabs come from the
 // service config (JOB-151), not from this list: ?view=embed&embed=<id>.
-export const views: Exclude<View, 'embed'>[] = ['home', 'trace', 'improvements', 'system'];
+export const views: Exclude<View, 'embed'>[] = ['home', 'rooms', 'trace', 'improvements', 'system'];
 const routable: View[] = [...views, 'embed'];
 export const viewLabel: Record<Exclude<View, 'embed'>, string> = {
   home: 'home',
+  rooms: 'rooms',
   trace: 'TL',
   improvements: 'learn',
   system: 'sys',

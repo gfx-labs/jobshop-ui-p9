@@ -34,10 +34,10 @@ test('Desk layout and chat rail work across desktop, tablet and mobile viewports
 test('views load directly without errors and blocked storage still renders', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
-  for (const view of ['trace', 'improvements', 'system']) {
+  for (const view of ['rooms', 'trace', 'improvements', 'system']) {
     await page.goto('./?view=' + view);
     await expect(page.locator('main .tag').first()).toContainText('/' + ({ improvements: 'learn', trace: 'tl' }[view] || view));
-    await expect(page.locator('.top nav .chosen')).toHaveText({ trace: 'TL', improvements: 'learn', system: 'sys' }[view]);
+    await expect(page.locator('.top nav .chosen')).toHaveText({ rooms: 'rooms', trace: 'TL', improvements: 'learn', system: 'sys' }[view]);
     await expect(page.locator('.status')).toContainText('sys ok');
   }
   expect(errors).toEqual([]);

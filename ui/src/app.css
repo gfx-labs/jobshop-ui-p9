@@ -550,7 +550,7 @@ output.block { display: block; margin: 6px 0; }
   }
   /* The nav drops sys and catch-up to stay on one row. With embed tabs it
      wraps instead and hides nothing (JOB-151). */
-  .top nav:not(.has-embeds) > button:nth-of-type(4),
+  .top nav:not(.has-embeds) > button[data-view="system"],
   .top nav:not(.has-embeds) > .divider,
   .top nav:not(.has-embeds) > button:last-child {
     display: none;

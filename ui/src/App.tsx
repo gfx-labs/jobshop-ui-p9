@@ -2,7 +2,7 @@ import { Provider, useAtom, useAtomValue } from 'jotai';
 import { lazy, Suspense, useEffect, type ComponentType } from 'react';
 import { Chat } from './screens/Chat.tsx';
 import { Embed } from './screens/Embed.tsx';
-import { Home } from './screens/Home.tsx';
+import { Home, Rooms } from './screens/Home.tsx';
 import { LiveOwner, useTabLifecycle } from './components/LiveOwner.tsx';
 import { Notice, TicketMenu } from './components/TicketMenu.tsx';
 import { useDeskRoute, viewLabel, views } from './lib/route.ts';
@@ -134,6 +134,7 @@ function Desk() {
       <div className="columns">
         <main className="work">
           {route.view === 'home' && <Home />}
+          {route.view === 'rooms' && <Rooms />}
           <Suspense fallback={null}>
             {route.view === 'trace' && <Trace />}
             {route.view === 'improvements' && <Learn />}
@@ -169,6 +170,7 @@ function Header() {
         {views.map((page) => (
           <button
             key={page}
+            data-view={page}
             className={route.view === page ? 'chosen' : undefined}
             onClick={() => (page === 'home' ? goSection('') : navigate(page))}
           >

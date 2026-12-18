@@ -43,10 +43,10 @@ export function Home() {
   return (
     <>
       {route.since && <SinceBar />}
+      <Rooms />
       <Waiting />
       <NotMoving />
       <InFlight />
-      <Rooms />
       <HomeShortcuts />
     </>
   );
@@ -420,12 +420,13 @@ const FlightRow = memo(function FlightRow({ row, now }: { row: Flight; now: numb
   );
 });
 
-function Rooms() {
+export function Rooms() {
   const chats = useAtomValue(chatListAtom);
+  const route = useDeskRoute();
   const defaultPool = useAtomValue(chatPoolAtom);
   const chatPools = useAtomValue(chatPoolsAtom);
   const isAdmin = useAtomValue(isAdminAtom);
-  const collapsed = useAtomValue(collapsedAtom).rooms;
+  const collapsed = useAtomValue(collapsedAtom).rooms && route.view === 'home';
   const now = minuteOf(useAtomValue(nowAtom));
   const [newRoomOpen, setNewRoomOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -485,7 +486,7 @@ function Rooms() {
   return (
     <section className="rooms" id="rooms" aria-label="Rooms">
       <div className="tag">
-        <Collapse name="rooms" label="rooms" />
+        {route.view === 'home' && <Collapse name="rooms" label="rooms" />}
         <span className="mono">/rooms</span>
         {isAdmin && (
           <Popover.Root
@@ -530,7 +531,7 @@ function Rooms() {
               <tbody>
                 {rooms.map((room) => {
                   const threads = threadsByParent.get(room.id) || [];
-                  return <RoomRows key={room.id} room={room} threads={threads} now={now} />;
+                  return <RoomRows key={room.id} room={room} threads={threads} activeId={route.chat} now={now} />;
                 })}
               </tbody>
             </table>
@@ -541,10 +542,20 @@ function Rooms() {
   );
 }
 
-function RoomRows({ room, threads, now }: { room: ChatInfo; threads: ChatInfo[]; now: number }) {
+function RoomRows({
+  room,
+  threads,
+  activeId,
+  now,
+}: {
+  room: ChatInfo;
+  threads: ChatInfo[];
+  activeId: string;
+  now: number;
+}) {
   return (
     <>
-      <tr>
+      <tr className={activeId === room.id ? 'chosen' : undefined}>
         <td>
           <button className="text-left" onClick={() => openChatSession(room)}>
             <b># {room.title}</b>
@@ -558,7 +569,7 @@ function RoomRows({ room, threads, now }: { room: ChatInfo; threads: ChatInfo[];
         <td className="muted">{room.updated ? ago(room.updated, now) : '–'}</td>
       </tr>
       {threads.map((thread) => (
-        <tr key={thread.id}>
+        <tr key={thread.id} className={activeId === thread.id ? 'chosen' : undefined}>
           <td className="pl-5u">
             <button className="text-left muted" onClick={() => openChatSession(thread)}>
               ↳ {thread.title}

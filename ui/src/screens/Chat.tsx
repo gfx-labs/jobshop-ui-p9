@@ -3,6 +3,7 @@ import { useAtomValue } from 'jotai';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import type { Event, SessionInfo, SessionSendResult } from '../../../packages/jobshop-client/rpc.js';
 import { client } from '../lib/api.ts';
+import { bindRoomConnect, unbindRoomConnect } from '../lib/connect.ts';
 import { isLargePaste, payload, previewOf, revoke, validate, type Attachment } from '../lib/attachments.ts';
 import { sessionActivity, turnPhase, type PendingMessage } from '../lib/session.ts';
 import { useSessionFrames } from '../lib/useSessionFrames.ts';
@@ -19,6 +20,7 @@ import {
   NewChat,
   NewRoom,
   PasteDocument,
+  RoomGatewaysDialog,
   RoomPromptDialog,
   StartThread,
 } from './ChatDialogs.tsx';
@@ -88,6 +90,8 @@ export function Chat({ onHide }: { onHide: () => void }) {
   const [newOpen, setNewOpen] = useState(false);
   const [roomOpen, setRoomOpen] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
+  const [gatewaysOpen, setGatewaysOpen] = useState(false);
+  const [gatewayError, setGatewayError] = useState('');
   const [roomError, setRoomError] = useState('');
   const [pasteOpen, setPasteOpen] = useState(false);
   const [forkAnchor, setForkAnchor] = useState<ThreadAnchor | null>(null);
@@ -461,6 +465,47 @@ export function Chat({ onHide }: { onHide: () => void }) {
     }
   }
 
+  async function bindGateway(opts: {
+    gateway: string;
+    channel: string;
+    label: string;
+    direction: 'bidirectional' | 'inbound' | 'outbound';
+    relayHumans: boolean;
+  }): Promise<boolean> {
+    if (!active) return false;
+    setSending(true);
+    setGatewayError('');
+    try {
+      await bindRoomConnect({
+        session: active.id,
+        gateway: opts.gateway,
+        channel: opts.channel,
+        label: opts.label,
+        direction: opts.direction,
+        relayHumans: opts.relayHumans,
+      });
+      return true;
+    } catch (cause) {
+      setGatewayError(cause instanceof Error ? cause.message : String(cause));
+      return false;
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function unbindGateway(gateway: string, channel: string) {
+    if (!active) return;
+    setSending(true);
+    setGatewayError('');
+    try {
+      await unbindRoomConnect({ gateway, channel, session: active.id });
+    } catch (cause) {
+      setGatewayError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setSending(false);
+    }
+  }
+
   async function stop() {
     if (!active) return;
     try {
@@ -567,6 +612,16 @@ export function Chat({ onHide }: { onHide: () => void }) {
                   title={active.prompt ? 'Edit room prompt' : 'Set room-specific prompt'}
                 >
                   {active.prompt ? 'prompt*' : 'prompt'}
+                </button>
+                <button
+                  disabled={sending}
+                  onClick={() => {
+                    setGatewayError('');
+                    setGatewaysOpen(true);
+                  }}
+                  title="Manage connected external gateways for this room"
+                >
+                  {active.bindings?.length ? `gateways (${active.bindings.length})` : 'gateways'}
                 </button>
               </>
             )}
@@ -842,14 +897,26 @@ export function Chat({ onHide }: { onHide: () => void }) {
         onStart={startThread}
       />
       {active?.room && (
-        <RoomPromptDialog
-          open={promptOpen}
-          onOpenChange={setPromptOpen}
-          roomName={active.title}
-          initialPrompt={active.prompt || ''}
-          busy={sending}
-          onSave={saveRoomPrompt}
-        />
+        <>
+          <RoomPromptDialog
+            open={promptOpen}
+            onOpenChange={setPromptOpen}
+            roomName={active.title}
+            initialPrompt={active.prompt || ''}
+            busy={sending}
+            onSave={saveRoomPrompt}
+          />
+          <RoomGatewaysDialog
+            open={gatewaysOpen}
+            onOpenChange={setGatewaysOpen}
+            roomName={active.title}
+            bindings={active.bindings}
+            busy={sending}
+            error={gatewayError}
+            onBind={bindGateway}
+            onUnbind={unbindGateway}
+          />
+        </>
       )}
     </>
   );

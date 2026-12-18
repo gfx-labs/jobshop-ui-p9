@@ -1,24 +1,48 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import type { ChatSession } from '../../../packages/jobshop-client/index.js';
 import type { SessionEvent } from '../../../packages/jobshop-client/rpc.js';
 import { md } from '../lib/markdown.ts';
 import { client } from '../lib/api.ts';
 import { reconcile } from '../lib/reconcile.ts';
 import { turnLabel, type PendingMessage, type TurnPhase } from '../lib/session.ts';
 
+export interface ThreadAnchor {
+  rootSeq?: number;
+  rootMessage?: string;
+  preview: string;
+}
+
 type Message = SessionEvent & { key: string; pending?: PendingMessage };
 
-const shown = ['turn_start', 'text', 'tool', 'image'];
+const shown = ['turn_start', 'note', 'text', 'tool', 'image'];
 
 // Rows come from frames: streamed text frames join into one row, a tool's
 // updates replace its row, and a row keeps its key when an older page
-// completes it, so a streamed row never remounts.
+// completes it, so a streamed row never remounts. Passive room notes (`note`)
+// are deduplicated once claimed by a `turn_start`.
 function build(frames: SessionEvent[], pending: PendingMessage[], rowKeys: Map<number, string>): Message[] {
   const out: Message[] = [];
   const tools = new Map<string, Message>();
-  const delivered = new Set(frames.flatMap((frame) => (frame.messages || []).map((message) => message.id)));
+  const delivered = new Set(
+    frames
+      .filter((frame) => frame.type !== 'note')
+      .flatMap((frame) => (frame.messages || []).map((message) => message.id)),
+  );
+  const seenNotes = new Set<string>();
   let text: Message | undefined;
   for (const frame of frames) {
+    if (frame.type === 'note') {
+      const notes = (frame.messages || []).filter((message) => {
+        if (delivered.has(message.id) || seenNotes.has(message.id)) return false;
+        seenNotes.add(message.id);
+        return true;
+      });
+      if (!notes.length) continue;
+      text = undefined;
+      out.push({ ...frame, messages: notes, key: 'note-' + notes[0].id });
+      continue;
+    }
     if (frame.type === 'text' && text) {
       text.text = (text.text || '') + (frame.text || '');
       text.key = rowKeys.get(frame.seq!) || text.key;
@@ -46,7 +70,9 @@ function build(frames: SessionEvent[], pending: PendingMessage[], rowKeys: Map<n
     }
   }
   for (const message of pending) {
-    if (!delivered.has(message.id)) out.push({ session: '', type: 'pending', key: message.id, pending: message });
+    if (!delivered.has(message.id) && !seenNotes.has(message.id)) {
+      out.push({ session: '', type: 'pending', key: message.id, pending: message });
+    }
   }
   return out;
 }
@@ -77,7 +103,7 @@ function rawExtra(raw: string, context?: string): string {
 // controller's; every other row is the agent's.
 type Role = 'human' | 'agent' | 'controller';
 const roleOf = (message: Message): Role =>
-  message.pending
+  message.pending || message.type === 'note'
     ? 'human'
     : message.type === 'turn_start'
       ? message.raw_prompt && message.messages?.length
@@ -100,7 +126,10 @@ export function Transcript({
   pending = [],
   agent = 'agent',
   phase = null,
+  threads = [],
   onOlder,
+  onOpenThread,
+  onForkThread,
 }: {
   frames: SessionEvent[];
   viewport: HTMLDivElement | null;
@@ -109,7 +138,11 @@ export function Transcript({
   agent?: string;
   // What the agent is doing while a turn runs; null when idle (JOB-192).
   phase?: TurnPhase | null;
+  // Active child threads anchored to messages in this room.
+  threads?: ChatSession[];
   onOlder: (older: SessionEvent[]) => void;
+  onOpenThread?: (thread: ChatSession) => void;
+  onForkThread?: (anchor: ThreadAnchor) => void;
 }) {
   const rowKeys = useRef(new Map<number, string>());
   const previous = useRef<Message[]>([]);
@@ -263,7 +296,16 @@ export function Transcript({
             data-row-key={message.key}
             style={{ transform: 'translateY(' + row.start + 'px)' }}
           >
-            <Row message={message} expanded={expanded} remember={remember} lead={lead} agent={agent} />
+            <Row
+              message={message}
+              expanded={expanded}
+              remember={remember}
+              lead={lead}
+              agent={agent}
+              threads={threads}
+              onOpenThread={onOpenThread}
+              onForkThread={onForkThread}
+            />
           </div>
         );
       })}
@@ -286,13 +328,24 @@ const Row = memo(function Row({
   remember,
   lead,
   agent,
+  threads,
+  onOpenThread,
+  onForkThread,
 }: {
   message: Message;
   expanded: ReadonlySet<string>;
   remember: (key: string, open: boolean) => void;
   lead: boolean;
   agent: string;
+  threads: ChatSession[];
+  onOpenThread?: (thread: ChatSession) => void;
+  onForkThread?: (anchor: ThreadAnchor) => void;
 }) {
+  const threadsFor = (seq?: number, msgId?: string) =>
+    threads.filter(
+      (th) =>
+        (msgId && th.root_message === msgId) || (seq && seq > 0 && th.root_seq === seq && (!msgId || !th.root_message)),
+    );
   const details = (suffix: string) => ({
     open: expanded.has(message.key + suffix),
     onToggle: (event: React.SyntheticEvent<HTMLDetailsElement>) =>
@@ -321,6 +374,29 @@ const Row = memo(function Row({
       </>
     );
   }
+  if (message.type === 'note') {
+    return (
+      <>
+        {(message.messages || []).map((original) => (
+          <div key={original.id} className="message">
+            <Speaker label={senderOf(original.from) + ' · note'} side="human" title={'from ' + original.from} />
+            <div className="operator" data-message={original.id}>
+              {original.text}
+            </div>
+            <ThreadLinks
+              anchored={threadsFor(undefined, original.id)}
+              onOpenThread={onOpenThread}
+              onFork={
+                onForkThread
+                  ? () => onForkThread({ rootMessage: original.id, preview: original.text || '' })
+                  : undefined
+              }
+            />
+          </div>
+        ))}
+      </>
+    );
+  }
   if (message.type === 'turn_start') {
     return (
       <>
@@ -337,6 +413,20 @@ const Row = memo(function Row({
                 <div className="operator" data-message={original.id}>
                   {original.text}
                 </div>
+                <ThreadLinks
+                  anchored={threadsFor(message.seq, original.id)}
+                  onOpenThread={onOpenThread}
+                  onFork={
+                    onForkThread
+                      ? () =>
+                          onForkThread({
+                            rootSeq: message.seq || undefined,
+                            rootMessage: original.id,
+                            preview: original.text || '',
+                          })
+                      : undefined
+                  }
+                />
               </div>
             ))}
             {message.context && (
@@ -388,6 +478,7 @@ const Row = memo(function Row({
       </>
     );
   }
+  const agentThreads = message.type === 'text' && message.seq ? threadsFor(message.seq) : [];
   return (
     <>
       {lead && <Speaker label={agent} side="agent" />}
@@ -398,9 +489,46 @@ const Row = memo(function Row({
         />
         {images('Agent output')}
       </div>
+      {message.type === 'text' && (
+        <ThreadLinks
+          anchored={agentThreads}
+          onOpenThread={onOpenThread}
+          onFork={
+            onForkThread && message.seq
+              ? () => onForkThread({ rootSeq: message.seq, preview: (message.text || '').slice(0, 140) })
+              : undefined
+          }
+        />
+      )}
     </>
   );
 });
+
+function ThreadLinks({
+  anchored,
+  onOpenThread,
+  onFork,
+}: {
+  anchored: ChatSession[];
+  onOpenThread?: (thread: ChatSession) => void;
+  onFork?: () => void;
+}) {
+  if (!anchored.length && !onFork) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-3u pt-1u text-small">
+      {anchored.map((th) => (
+        <button key={th.id} type="button" onClick={() => onOpenThread?.(th)}>
+          ↳ {th.title}
+        </button>
+      ))}
+      {onFork && (
+        <button type="button" className="muted" onClick={onFork}>
+          thread
+        </button>
+      )}
+    </div>
+  );
+}
 
 // The sender header: a compact label bar above a turn. The label carries the
 // meaning, the gutter and bar colors only reinforce it.

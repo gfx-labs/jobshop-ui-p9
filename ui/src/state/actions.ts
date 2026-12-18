@@ -181,6 +181,12 @@ function openChat(chat: { id: string; key: string; title: string }) {
   chatBridge.open?.({ ...chat, state: 'idle', alive: true, updated: '' });
 }
 
+// openChatSession opens an existing room, thread, or chat in the chat rail.
+export function openChatSession(chat: Parameters<NonNullable<typeof chatBridge.open>>[0]) {
+  chatBridge.open?.(chat);
+  showChat();
+}
+
 export async function answer(option: number): Promise<boolean> {
   const item = store.get(currentItemAtom);
   if (!item || store.get(busyAtom)) return false;

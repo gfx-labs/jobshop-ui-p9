@@ -38,6 +38,13 @@ export interface SessionOptions extends StreamOptions {
 }
 export interface ChatSession {
   named?: boolean;
+  room?: boolean;
+  pool?: string;
+  reply_mode?: string;
+  parent_session?: string;
+  root_seq?: number;
+  root_message?: string;
+  thread_count?: number;
   id: string;
   key: string;
   title: string;

@@ -23,6 +23,7 @@ import {
   flightsAtom,
   focusedAtom,
   hideHoldsAtom,
+  isAdminAtom,
   liveSessionAtom,
   noteAtom,
   sortOldestAtom,
@@ -423,6 +424,7 @@ function Rooms() {
   const chats = useAtomValue(chatListAtom);
   const defaultPool = useAtomValue(chatPoolAtom);
   const chatPools = useAtomValue(chatPoolsAtom);
+  const isAdmin = useAtomValue(isAdminAtom);
   const collapsed = useAtomValue(collapsedAtom).rooms;
   const now = minuteOf(useAtomValue(nowAtom));
   const [newRoomOpen, setNewRoomOpen] = useState(false);
@@ -485,28 +487,32 @@ function Rooms() {
       <div className="tag">
         <Collapse name="rooms" label="rooms" />
         <span className="mono">/rooms</span>
-        <Popover.Root
-          open={newRoomOpen}
-          onOpenChange={(next) => {
-            setNewRoomOpen(next);
-            if (next) setRoomError('');
-          }}
-        >
-          <Popover.Trigger disabled={creating}>new room</Popover.Trigger>
-          <NewRoom
-            pools={chatPools}
-            defaultPool={defaultPool}
-            onCreate={(opts) => void createRoom(opts)}
-            busy={creating}
-            error={roomError}
-          />
-        </Popover.Root>
+        {isAdmin && (
+          <Popover.Root
+            open={newRoomOpen}
+            onOpenChange={(next) => {
+              setNewRoomOpen(next);
+              if (next) setRoomError('');
+            }}
+          >
+            <Popover.Trigger disabled={creating}>new room</Popover.Trigger>
+            <NewRoom
+              pools={chatPools}
+              defaultPool={defaultPool}
+              onCreate={(opts) => void createRoom(opts)}
+              busy={creating}
+              error={roomError}
+            />
+          </Popover.Root>
+        )}
         <span className="push-right muted">{rooms.length}</span>
       </div>
       {!collapsed && (
         <div className="section-body rows">
           {!rooms.length ? (
-            <p className="muted">No rooms yet. Choose new room to start a multi-user channel.</p>
+            <p className="muted">
+              {isAdmin ? 'No rooms yet. Choose new room to start a multi-user channel.' : 'No rooms yet.'}
+            </p>
           ) : (
             <table className="rows" aria-label="Rooms">
               <thead>
@@ -515,6 +521,7 @@ function Rooms() {
                   <th scope="col" className="wide">
                     pool
                   </th>
+                  <th scope="col">gateways</th>
                   <th scope="col">mode</th>
                   <th scope="col">threads</th>
                   <th scope="col">updated</th>
@@ -545,6 +552,7 @@ function RoomRows({ room, threads, now }: { room: ChatInfo; threads: ChatInfo[];
           </button>
         </td>
         <td className="wide mono muted">{room.pool || '–'}</td>
+        <td className="mono muted">{room.bindings?.length ? room.bindings.map((b) => b.gateway).join(', ') : '–'}</td>
         <td className="muted">{room.reply_mode === 'mention' ? '@mention' : 'always'}</td>
         <td className="muted">{threads.length || room.thread_count || '–'}</td>
         <td className="muted">{room.updated ? ago(room.updated, now) : '–'}</td>
@@ -558,6 +566,7 @@ function RoomRows({ room, threads, now }: { room: ChatInfo; threads: ChatInfo[];
             </button>
           </td>
           <td className="wide mono muted">thread</td>
+          <td className="muted">–</td>
           <td className="muted">{thread.root_seq ? 'seq ' + thread.root_seq : '–'}</td>
           <td className="muted">–</td>
           <td className="muted">{thread.updated ? ago(thread.updated, now) : '–'}</td>

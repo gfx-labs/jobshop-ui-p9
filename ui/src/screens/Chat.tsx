@@ -12,7 +12,7 @@ import { navigate, openTrace, setChatParam, setFilter } from '../state/actions.t
 import { chatBridge } from '../state/chatBridge.ts';
 import { chatPoolAtom, chatPoolsAtom, onDeskCommand } from '../state/live.ts';
 import { store } from '../state/store.ts';
-import { chatListAtom, collapsedAtom, focusedAtom, type Chat as ChatInfo } from '../state/ui.ts';
+import { chatListAtom, collapsedAtom, focusedAtom, isAdminAtom, type Chat as ChatInfo } from '../state/ui.ts';
 import {
   chatDisplayTitle,
   ChatPicker,
@@ -63,6 +63,7 @@ export function Chat({ onHide }: { onHide: () => void }) {
   const list = useAtomValue(chatListAtom);
   const defaultPool = useAtomValue(chatPoolAtom);
   const chatPools = useAtomValue(chatPoolsAtom);
+  const isAdmin = useAtomValue(isAdminAtom);
   const route = useDeskRoute();
   // The chat the reader opened. The open chat is derived from the live list,
   // so its state and title follow the controller with no sync effect. `opened`
@@ -564,22 +565,24 @@ export function Chat({ onHide }: { onHide: () => void }) {
             }}
           />
         </Popover.Root>
-        <Popover.Root
-          open={roomOpen}
-          onOpenChange={(next) => {
-            setRoomOpen(next);
-            if (next) setRoomError('');
-          }}
-        >
-          <Popover.Trigger disabled={sending}>room</Popover.Trigger>
-          <NewRoom
-            pools={chatPools}
-            defaultPool={defaultPool}
-            onCreate={(opts) => void createRoom(opts)}
-            busy={sending}
-            error={roomError}
-          />
-        </Popover.Root>
+        {isAdmin && (
+          <Popover.Root
+            open={roomOpen}
+            onOpenChange={(next) => {
+              setRoomOpen(next);
+              if (next) setRoomError('');
+            }}
+          >
+            <Popover.Trigger disabled={sending}>room</Popover.Trigger>
+            <NewRoom
+              pools={chatPools}
+              defaultPool={defaultPool}
+              onCreate={(opts) => void createRoom(opts)}
+              busy={sending}
+              error={roomError}
+            />
+          </Popover.Root>
+        )}
         <button className="push-right" onClick={onHide}>
           hide
         </button>
@@ -599,44 +602,60 @@ export function Chat({ onHide }: { onHide: () => void }) {
             )}
             {active.room && (
               <>
-                <button
-                  disabled={sending || active.state === 'archived'}
-                  onClick={() => void toggleReplyMode()}
-                  title="Toggle room agent reply mode (@mention vs always)"
-                >
-                  mode: {active.reply_mode === 'mention' ? '@mention' : 'always'}
-                </button>
-                <button
-                  disabled={sending || active.state === 'archived'}
-                  onClick={() => setPromptOpen(true)}
-                  title={active.prompt ? 'Edit room prompt' : 'Set room-specific prompt'}
-                >
-                  {active.prompt ? 'prompt*' : 'prompt'}
-                </button>
+                {isAdmin ? (
+                  <>
+                    <button
+                      disabled={sending || active.state === 'archived'}
+                      onClick={() => void toggleReplyMode()}
+                      title="Toggle room agent reply mode (@mention vs always)"
+                    >
+                      mode: {active.reply_mode === 'mention' ? '@mention' : 'always'}
+                    </button>
+                    <button
+                      disabled={sending || active.state === 'archived'}
+                      onClick={() => setPromptOpen(true)}
+                      title={active.prompt ? 'Edit room prompt' : 'Set room-specific prompt'}
+                    >
+                      {active.prompt ? 'prompt*' : 'prompt'}
+                    </button>
+                  </>
+                ) : (
+                  <span className="muted py-2u" title="Room reply mode (admin only)">
+                    mode: {active.reply_mode === 'mention' ? '@mention' : 'always'}
+                  </span>
+                )}
                 <button
                   disabled={sending}
                   onClick={() => {
                     setGatewayError('');
                     setGatewaysOpen(true);
                   }}
-                  title="Manage connected external gateways for this room"
+                  title={
+                    isAdmin
+                      ? 'Manage connected external gateways for this room'
+                      : 'View connected external gateways for this room'
+                  }
                 >
                   {active.bindings?.length ? `gateways (${active.bindings.length})` : 'gateways'}
                 </button>
               </>
             )}
-            <button disabled={sending} onClick={() => void manage('rename')}>
-              rename
-            </button>
-            <button
-              title="Close this chat without resolving its ticket"
-              disabled={sending || active.state === 'archived'}
-              onClick={() => void manage('archive')}
-            >
-              {chatType(active) === 'chat' || chatType(active) === 'room' || chatType(active) === 'thread'
-                ? 'archive'
-                : 'close'}
-            </button>
+            {(!active.room || isAdmin) && (
+              <>
+                <button disabled={sending} onClick={() => void manage('rename')}>
+                  rename
+                </button>
+                <button
+                  title="Close this chat without resolving its ticket"
+                  disabled={sending || active.state === 'archived'}
+                  onClick={() => void manage('archive')}
+                >
+                  {chatType(active) === 'chat' || chatType(active) === 'room' || chatType(active) === 'thread'
+                    ? 'archive'
+                    : 'close'}
+                </button>
+              </>
+            )}
             {chatType(active) === 'escalation' && (
               <>
                 <button
@@ -696,8 +715,13 @@ export function Chat({ onHide }: { onHide: () => void }) {
           <>
             {active?.state === 'archived' && (
               <p>
-                This chat is archived. <button onClick={() => void manage('restore')}>restore</button> to continue the
-                same conversation.
+                This chat is archived.
+                {(!active.room || isAdmin) && (
+                  <>
+                    {' '}
+                    <button onClick={() => void manage('restore')}>restore</button> to continue the same conversation.
+                  </>
+                )}
               </p>
             )}
             {active && (
@@ -911,6 +935,7 @@ export function Chat({ onHide }: { onHide: () => void }) {
             onOpenChange={setGatewaysOpen}
             roomName={active.title}
             bindings={active.bindings}
+            canEdit={isAdmin}
             busy={sending}
             error={gatewayError}
             onBind={bindGateway}

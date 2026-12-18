@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { client } from '../lib/api.ts';
 import { initPush } from '../lib/push.ts';
 import { useDeskRoute } from '../lib/route.ts';
-import { syncTrace } from '../state/actions.ts';
+import { loadRpcMethods, syncTrace } from '../state/actions.ts';
 import { connectedAtom, lastFocusAtom, openStream, type StreamParams } from '../state/live.ts';
 import { store } from '../state/store.ts';
 import { keyboardAtom } from '../state/ui.ts';
@@ -64,6 +64,7 @@ export function useTabLifecycle() {
       .get('api/focus')
       .then((d) => store.set(lastFocusAtom, d.last_focus || ''))
       .catch(() => {});
+    void loadRpcMethods();
     void initPush();
     const vv = window.visualViewport;
     let fullHeight = vv?.height || window.innerHeight;

@@ -29,6 +29,7 @@ test('embed tabs, framing layout, deep link, history and unknown/hostile URLs', 
   await expect(tab(page, 'Cross app')).toBeVisible();
   expect(await nav(page).getByRole('button').allTextContents()).toEqual([
     'home',
+    'rooms',
     'TL',
     'learn',
     'sys',
@@ -182,7 +183,7 @@ test('embed tabs stay reachable across desktop and mobile viewports', { tag: '@m
 });
 
 async function expectTabsReachable(page) {
-  for (const name of ['home', 'TL', 'learn', 'sys', 'catch-up', 'Cross app', 'A rather long embed label']) {
+  for (const name of ['home', 'rooms', 'TL', 'learn', 'sys', 'catch-up', 'Cross app', 'A rather long embed label']) {
     const button = tab(page, name);
     await button.scrollIntoViewIfNeeded();
     await expect(button).toBeVisible();

@@ -121,6 +121,30 @@ export function Chat({ onHide }: { onHide: () => void }) {
     () => (active?.parent_session ? (list.find((entry) => entry.id === active.parent_session) ?? null) : null),
     [list, active],
   );
+  const { openRooms, threadsByRoom, recentChats } = useMemo(() => {
+    const rooms: ChatInfo[] = [];
+    const byRoom = new Map<string, ChatInfo[]>();
+    const other: ChatInfo[] = [];
+    for (const entry of list) {
+      if (entry.state === 'archived') continue;
+      if (entry.room) rooms.push(entry);
+      else if (entry.parent_session) {
+        const group = byRoom.get(entry.parent_session) || [];
+        group.push(entry);
+        byRoom.set(entry.parent_session, group);
+      } else {
+        other.push(entry);
+      }
+    }
+    const byRecent = (a: ChatInfo, b: ChatInfo) =>
+      (b.updated || '').localeCompare(a.updated || '') || a.title.localeCompare(b.title);
+    rooms.sort(byRecent);
+    other.sort(byRecent);
+    for (const group of byRoom.values()) group.sort(byRecent);
+    return { openRooms: rooms, threadsByRoom: byRoom, recentChats: other };
+  }, [list]);
+  const activeRoomId = active?.room ? active.id : active?.parent_session || '';
+  const activeRoomThreads = activeRoomId ? threadsByRoom.get(activeRoomId) || [] : [];
   const focusComposer = () => requestAnimationFrame(() => composer.current?.focus());
 
   function putAttachments(next: Attachment[]) {
@@ -587,6 +611,47 @@ export function Chat({ onHide }: { onHide: () => void }) {
           hide
         </button>
       </div>
+      {openRooms.length > 0 && (
+        <nav
+          className="tag gap-2u text-small px-rail"
+          aria-label="Room channels"
+          style={{ background: 'var(--paper)', borderBottomColor: 'var(--rule)' }}
+        >
+          {openRooms.map((room) => {
+            const chosen = !creating && activeRoomId === room.id;
+            const gw = room.bindings?.length || 0;
+            return (
+              <button
+                key={room.id}
+                className={chosen ? 'chosen mono' : 'mono'}
+                aria-current={chosen ? 'true' : undefined}
+                onClick={() => select(room)}
+                title={
+                  room.bindings?.length
+                    ? `${room.title} · gateways: ${room.bindings.map((b) => b.gateway).join(', ')}`
+                    : room.title
+                }
+              >
+                # {room.title}
+                {room.state === 'working' ? ' ●' : ''}
+                {gw > 0 ? ` [${gw}]` : ''}
+              </button>
+            );
+          })}
+          {!creating &&
+            activeRoomThreads.map((thread) => (
+              <button
+                key={thread.id}
+                className={active?.id === thread.id ? 'chosen muted' : 'muted'}
+                onClick={() => select(thread)}
+                title={`Thread in # ${parentRoom?.title || active?.title || 'room'}`}
+              >
+                ↳ {thread.title}
+                {thread.state === 'working' ? ' ●' : ''}
+              </button>
+            ))}
+        </nav>
+      )}
       {active && !creating && (
         <div className="tag gap-[6px] text-compact px-rail" role="toolbar" aria-label="Chat actions">
           <div className="flex flex-wrap gap-4u [&>button]:py-2u [&>button]:px-0">
@@ -723,6 +788,82 @@ export function Chat({ onHide }: { onHide: () => void }) {
                   </>
                 )}
               </p>
+            )}
+            {!active && (
+              <div className="flex flex-col gap-3u text-compact">
+                <div className="flex items-baseline gap-2u">
+                  <strong className="mono">/rooms</strong>
+                  <span className="muted text-small">{openRooms.length}</span>
+                  {isAdmin && (
+                    <button className="ml-auto text-small" disabled={sending} onClick={() => setRoomOpen(true)}>
+                      new room
+                    </button>
+                  )}
+                </div>
+                {openRooms.length > 0 ? (
+                  <ul className="rows m-0">
+                    {openRooms.map((room) => {
+                      const threads = threadsByRoom.get(room.id) || [];
+                      return (
+                        <li key={room.id} className="py-1u">
+                          <div className="flex flex-wrap items-baseline gap-2u">
+                            <button className="p-0 text-left" onClick={() => select(room)}>
+                              <b># {room.title}</b>
+                              {room.state === 'working' ? ' ●' : ''}
+                            </button>
+                            {room.pool && <span className="mono text-small muted">{room.pool}</span>}
+                            {room.bindings && room.bindings.length > 0 && (
+                              <span className="mono text-small muted">
+                                [{room.bindings.map((b) => b.gateway).join(', ')}]
+                              </span>
+                            )}
+                            <span className="ml-auto text-small muted">
+                              {room.reply_mode === 'mention' ? '@mention' : 'always'}
+                            </span>
+                          </div>
+                          {threads.length > 0 && (
+                            <ul className="list-none m-0 pl-4u">
+                              {threads.map((thread) => (
+                                <li key={thread.id}>
+                                  <button className="p-0 text-left text-small muted" onClick={() => select(thread)}>
+                                    ↳ {thread.title}
+                                    {thread.state === 'working' ? ' ●' : ''}
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="muted m-0">
+                    {isAdmin
+                      ? 'No rooms yet. Create a room to start a persistent multi-user channel.'
+                      : 'No rooms yet.'}
+                  </p>
+                )}
+                {recentChats.length > 0 && (
+                  <>
+                    <div className="flex items-baseline gap-2u pt-2u border-t border-rule">
+                      <strong className="mono muted">chats</strong>
+                      <span className="muted text-small">{recentChats.length}</span>
+                    </div>
+                    <ul className="rows m-0">
+                      {recentChats.slice(0, 8).map((chat) => (
+                        <li key={chat.id} className="py-1u flex items-baseline gap-2u">
+                          <button className="p-0 text-left truncate" onClick={() => select(chat)}>
+                            {chat.title}
+                            {chat.state === 'working' ? ' ●' : ''}
+                          </button>
+                          <span className="ml-auto text-small muted shrink-0">{chatType(chat)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
             )}
             {active && (
               <Transcript

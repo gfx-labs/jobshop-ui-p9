@@ -370,7 +370,10 @@ test('bar click opens events, live update keeps tab/scroll and tabs fit viewport
   for (const width of widths) {
     if (!isMobile) {
       await page.setViewportSize({ width, height: 800 });
-      await showDetails(page);
+      await expect(async () => {
+        await showDetails(page);
+        expect(await tabs(page).boundingBox()).not.toBeNull();
+      }).toPass();
     }
     const bar = await tabs(page).boundingBox();
     const view = page.viewportSize().width;

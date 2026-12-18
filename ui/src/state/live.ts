@@ -25,6 +25,8 @@ const attentionKey = (item: AttentionItem) => item.kind + ':' + item.id;
 export const attention = collection<AttentionItem>(attentionKey);
 export const runs = collection<RunResult>((run) => run.run.id);
 export const chats = collection<ChatSession>((chat) => chat.id);
+export const chatPoolAtom = atom('');
+export const chatPoolsAtom = atom<string[]>([]);
 
 export const systemAtom = atom<SystemView | null>(null);
 export const improvementsAtom = atom<{ learnings: Learning[]; edits: MemoryEdit[] } | null>(null);
@@ -78,6 +80,8 @@ function receive(event: LiveEvent) {
     }
     case 'chats':
       chats.apply(store, event.data.sessions || []);
+      store.set(chatPoolAtom, event.data.pool || '');
+      store.set(chatPoolsAtom, event.data.pools?.length ? event.data.pools : event.data.pool ? [event.data.pool] : []);
       break;
     case 'improvements':
       store.set(improvementsAtom, (prev) => reconcile(prev, event.data));

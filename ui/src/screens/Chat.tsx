@@ -1,6 +1,6 @@
 import { Popover } from '@base-ui/react/popover';
 import { useAtomValue } from 'jotai';
-import { useEffect, useEffectEvent, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import type { Event, SessionInfo, SessionSendResult } from '../../../packages/jobshop-client/rpc.js';
 import { client } from '../lib/api.ts';
 import { isLargePaste, payload, previewOf, revoke, validate, type Attachment } from '../lib/attachments.ts';
@@ -9,18 +9,46 @@ import { useSessionFrames } from '../lib/useSessionFrames.ts';
 import { useDeskRoute } from '../lib/route.ts';
 import { navigate, openTrace, setChatParam, setFilter } from '../state/actions.ts';
 import { chatBridge } from '../state/chatBridge.ts';
-import { onDeskCommand } from '../state/live.ts';
+import { chatPoolAtom, chatPoolsAtom, onDeskCommand } from '../state/live.ts';
 import { store } from '../state/store.ts';
 import { chatListAtom, collapsedAtom, focusedAtom, type Chat as ChatInfo } from '../state/ui.ts';
-import { ChatPicker, chatType, NewChat, PasteDocument } from './ChatDialogs.tsx';
-import { Transcript } from './Transcript.tsx';
+import {
+  chatDisplayTitle,
+  ChatPicker,
+  chatType,
+  NewChat,
+  NewRoom,
+  PasteDocument,
+  RoomPromptDialog,
+  StartThread,
+} from './ChatDialogs.tsx';
+import { Transcript, type ThreadAnchor } from './Transcript.tsx';
 
 function managedChat(info: SessionInfo, previousKey: string): ChatInfo {
-  const fields = info.ticket?.fields as { key?: string; suspended?: boolean; named?: boolean } | undefined;
+  const fields = info.ticket?.fields as
+    | {
+        key?: string;
+        suspended?: boolean;
+        named?: boolean;
+        room?: boolean;
+        reply_mode?: string;
+        prompt?: string;
+        parent_session?: string;
+        root_seq?: number;
+        root_message?: string;
+      }
+    | undefined;
   return {
     id: info.id,
     key: fields?.key || previousKey,
+    pool: info.ticket?.pool,
     named: fields?.named,
+    room: fields?.room,
+    reply_mode: fields?.reply_mode,
+    prompt: fields?.prompt,
+    parent_session: fields?.parent_session,
+    root_seq: fields?.root_seq,
+    root_message: fields?.root_message,
     title: info.display_name || info.ticket?.title || info.id,
     updated: info.ticket?.updated_at || '',
     alive: info.alive,
@@ -31,6 +59,8 @@ function managedChat(info: SessionInfo, previousKey: string): ChatInfo {
 
 export function Chat({ onHide }: { onHide: () => void }) {
   const list = useAtomValue(chatListAtom);
+  const defaultPool = useAtomValue(chatPoolAtom);
+  const chatPools = useAtomValue(chatPoolsAtom);
   const route = useDeskRoute();
   // The chat the reader opened. The open chat is derived from the live list,
   // so its state and title follow the controller with no sync effect. `opened`
@@ -49,13 +79,20 @@ export function Chat({ onHide }: { onHide: () => void }) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [adding, setAdding] = useState(0);
   const [name, setName] = useState('');
+  const [draftPool, setDraftPool] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
+  const [roomOpen, setRoomOpen] = useState(false);
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [roomError, setRoomError] = useState('');
   const [pasteOpen, setPasteOpen] = useState(false);
+  const [forkAnchor, setForkAnchor] = useState<ThreadAnchor | null>(null);
+  const [noReply, setNoReply] = useState(false);
+  const [forceReply, setForceReply] = useState(false);
   const [transcript, setTranscript] = useState<HTMLDivElement | null>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -71,6 +108,14 @@ export function Chat({ onHide }: { onHide: () => void }) {
   const activity = sessionActivity(frames, active?.state);
   // The host's busy flag covers a reload whose loaded frames show no turn.
   const phase = turnPhase(frames, active?.state === 'working');
+  const childThreads = useMemo(
+    () => (active ? list.filter((entry) => entry.parent_session === active.id && entry.state !== 'archived') : []),
+    [list, active],
+  );
+  const parentRoom = useMemo(
+    () => (active?.parent_session ? (list.find((entry) => entry.id === active.parent_session) ?? null) : null),
+    [list, active],
+  );
   const focusComposer = () => requestAnimationFrame(() => composer.current?.focus());
 
   function putAttachments(next: Attachment[]) {
@@ -93,11 +138,14 @@ export function Chat({ onHide }: { onHide: () => void }) {
     setCreating(false);
     setText('');
     setError('');
+    setNoReply(false);
+    setForceReply(false);
+    setForkAnchor(null);
     setPickerOpen(false);
     setChatParam(chat?.id || '');
   }
 
-  function start(draft = '', contextRefs: string[] = [], chatName = '') {
+  function start(draft = '', contextRefs: string[] = [], chatName = '', chatPool = '') {
     attachmentEpoch.current++;
     if (!creating) previousDraft.current = { text, refs: [...refs], attachments: [...attachments] };
     else revoke(attachments);
@@ -105,13 +153,14 @@ export function Chat({ onHide }: { onHide: () => void }) {
     setRefs([...new Set(contextRefs)]);
     setText(draft);
     setName(chatName);
+    setDraftPool(chatPool);
     setCreating(true);
     setError('');
     focusComposer();
   }
   function attach(values: string[]) {
-    if (!active?.key.startsWith('desk:')) {
-      setError('Open a named chat before attaching context.');
+    if (!active || (!active.key.startsWith('desk:') && !active.room && !active.parent_session)) {
+      setError('Open a named chat, room or thread before attaching context.');
       return;
     }
     setRefs((all) => [...new Set([...all, ...values])]);
@@ -168,6 +217,7 @@ export function Chat({ onHide }: { onHide: () => void }) {
     const back = previousDraft.current;
     setCreating(false);
     setName('');
+    setDraftPool('');
     putAttachments(back?.attachments || []);
     setText(back?.text || '');
     setRefs(back?.refs || []);
@@ -244,6 +294,102 @@ export function Chat({ onHide }: { onHide: () => void }) {
     }
   }
 
+  async function createRoom(opts: { name: string; pool: string; replyMode: 'mention' | 'always'; prompt: string }) {
+    if (sending) return;
+    const selected = generation.current;
+    setSending(true);
+    setRoomError('');
+    try {
+      const result = await client.post<SessionInfo>('api/chat/manage', {
+        action: 'room',
+        name: opts.name,
+        pool: opts.pool || undefined,
+        reply_mode: opts.replyMode,
+        prompt: opts.prompt || undefined,
+      });
+      if (generation.current === selected) {
+        setRoomOpen(false);
+        select(managedChat(result, ''));
+      }
+    } catch (e) {
+      if (generation.current === selected) setRoomError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function saveRoomPrompt(prompt: string): Promise<boolean> {
+    if (!active?.room || sending) return false;
+    const selected = generation.current;
+    setSending(true);
+    setError('');
+    try {
+      const result = await client.post<SessionInfo>('api/chat/manage', {
+        action: 'prompt',
+        id: active.id,
+        prompt,
+      });
+      if (generation.current === selected) {
+        setOpened(managedChat(result, active.key));
+      }
+      return true;
+    } catch (e) {
+      if (generation.current === selected) setError(String(e));
+      return false;
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function toggleReplyMode() {
+    if (!active?.room || sending) return;
+    const next = active.reply_mode === 'mention' ? 'always' : 'mention';
+    const selected = generation.current;
+    setSending(true);
+    setError('');
+    try {
+      const result = await client.post<SessionInfo>('api/chat/manage', {
+        action: 'mode',
+        id: active.id,
+        reply_mode: next,
+      });
+      if (generation.current === selected) {
+        setOpened(managedChat(result, active.key));
+      }
+    } catch (e) {
+      if (generation.current === selected) setError(String(e));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function startThread(opts: { title: string; text: string }): Promise<boolean> {
+    if (!active || !forkAnchor || sending) return false;
+    const selected = generation.current;
+    setSending(true);
+    setError('');
+    try {
+      const result = await client.post<SessionInfo>('api/chat/manage', {
+        action: 'thread',
+        parent_session: active.id,
+        root_seq: forkAnchor.rootSeq,
+        root_message: forkAnchor.rootMessage,
+        name: opts.title || undefined,
+        text: opts.text,
+      });
+      if (generation.current === selected) {
+        setForkAnchor(null);
+        select(managedChat(result, ''));
+      }
+      return true;
+    } catch (e) {
+      if (generation.current === selected) setError(String(e));
+      return false;
+    } finally {
+      setSending(false);
+    }
+  }
+
   async function send() {
     if ((!text.trim() && !attachments.length) || sending || adding) return;
     if (creating && !name.trim()) {
@@ -270,6 +416,7 @@ export function Chat({ onHide }: { onHide: () => void }) {
         const result = await client.post<SessionInfo>('api/chat/manage', {
           action: 'new',
           name,
+          pool: draftPool || undefined,
           text: message,
           refs,
           attachments: files,
@@ -283,10 +430,14 @@ export function Chat({ onHide }: { onHide: () => void }) {
           session: active.id,
           key: active.key,
           text: message,
+          no_reply: active.room && active.reply_mode !== 'mention' ? noReply : undefined,
+          reply: active.room && active.reply_mode === 'mention' ? forceReply : undefined,
           refs,
           attachments: files,
         });
         if (generation.current !== sent) return;
+        setNoReply(false);
+        setForceReply(false);
         setPending((all) =>
           all.map((item) =>
             item.id === draft?.id ? { ...item, id: accepted.message.id, state: 'queued' as const } : item,
@@ -331,7 +482,11 @@ export function Chat({ onHide }: { onHide: () => void }) {
   }
 
   const disabledAttach = sending || (!active && !creating) || (active?.state === 'archived' && !creating);
-  const label = creating ? 'new chat: ' + name : active?.title || 'choose chat';
+  const label = creating
+    ? 'new chat: ' + name + (draftPool ? ' (' + draftPool + ')' : '')
+    : active
+      ? chatDisplayTitle(active)
+      : 'choose chat';
 
   return (
     <>
@@ -350,16 +505,34 @@ export function Chat({ onHide }: { onHide: () => void }) {
         <Popover.Root open={newOpen} onOpenChange={setNewOpen}>
           <Popover.Trigger disabled={sending}>new</Popover.Trigger>
           <NewChat
-            onStart={(chatName) => {
+            pools={chatPools}
+            defaultPool={defaultPool}
+            onStart={(chatName, chatPool) => {
               submittedNew.current = true;
               setNewOpen(false);
-              start('', [], chatName);
+              start('', [], chatName, chatPool);
             }}
             finalFocus={() => {
               const submitted = submittedNew.current;
               submittedNew.current = false;
               return submitted ? composer.current : true;
             }}
+          />
+        </Popover.Root>
+        <Popover.Root
+          open={roomOpen}
+          onOpenChange={(next) => {
+            setRoomOpen(next);
+            if (next) setRoomError('');
+          }}
+        >
+          <Popover.Trigger disabled={sending}>room</Popover.Trigger>
+          <NewRoom
+            pools={chatPools}
+            defaultPool={defaultPool}
+            onCreate={(opts) => void createRoom(opts)}
+            busy={sending}
+            error={roomError}
           />
         </Popover.Root>
         <button className="push-right" onClick={onHide}>
@@ -369,6 +542,34 @@ export function Chat({ onHide }: { onHide: () => void }) {
       {active && !creating && (
         <div className="tag gap-[6px] text-compact px-rail" role="toolbar" aria-label="Chat actions">
           <div className="flex flex-wrap gap-4u [&>button]:py-2u [&>button]:px-0">
+            {parentRoom && (
+              <button onClick={() => select(parentRoom)} title="Back to parent room">
+                ← # {parentRoom.title}
+              </button>
+            )}
+            {active.pool && (
+              <span className="mono muted py-2u" title="Chat pool">
+                pool: {active.pool}
+              </span>
+            )}
+            {active.room && (
+              <>
+                <button
+                  disabled={sending || active.state === 'archived'}
+                  onClick={() => void toggleReplyMode()}
+                  title="Toggle room agent reply mode (@mention vs always)"
+                >
+                  mode: {active.reply_mode === 'mention' ? '@mention' : 'always'}
+                </button>
+                <button
+                  disabled={sending || active.state === 'archived'}
+                  onClick={() => setPromptOpen(true)}
+                  title={active.prompt ? 'Edit room prompt' : 'Set room-specific prompt'}
+                >
+                  {active.prompt ? 'prompt*' : 'prompt'}
+                </button>
+              </>
+            )}
             <button disabled={sending} onClick={() => void manage('rename')}>
               rename
             </button>
@@ -377,7 +578,9 @@ export function Chat({ onHide }: { onHide: () => void }) {
               disabled={sending || active.state === 'archived'}
               onClick={() => void manage('archive')}
             >
-              {chatType(active) === 'chat' ? 'archive' : 'close'}
+              {chatType(active) === 'chat' || chatType(active) === 'room' || chatType(active) === 'thread'
+                ? 'archive'
+                : 'close'}
             </button>
             {chatType(active) === 'escalation' && (
               <>
@@ -449,7 +652,10 @@ export function Chat({ onHide }: { onHide: () => void }) {
                 viewport={transcript}
                 pending={pending}
                 phase={phase}
+                threads={childThreads}
                 onOlder={prepend}
+                onOpenThread={select}
+                onForkThread={active.state !== 'archived' ? setForkAnchor : undefined}
               />
             )}
             {commands.map((entry, i) => (
@@ -505,6 +711,30 @@ export function Chat({ onHide }: { onHide: () => void }) {
           >
             paste
           </button>
+          {active?.room && active.reply_mode === 'mention' && (
+            <button
+              type="button"
+              className={forceReply ? 'chosen' : undefined}
+              aria-pressed={forceReply}
+              disabled={disabledAttach}
+              title="Wake the agent without typing @agent"
+              onClick={() => setForceReply((v) => !v)}
+            >
+              {forceReply ? 'asking agent' : 'ask agent'}
+            </button>
+          )}
+          {active?.room && active.reply_mode !== 'mention' && (
+            <button
+              type="button"
+              className={noReply ? 'chosen' : undefined}
+              aria-pressed={noReply}
+              disabled={disabledAttach}
+              title="Post a human-only note without waking the agent"
+              onClick={() => setNoReply((v) => !v)}
+            >
+              {noReply ? 'note only' : 'note'}
+            </button>
+          )}
         </div>
         {attachments.length > 0 && (
           <ul
@@ -562,7 +792,19 @@ export function Chat({ onHide }: { onHide: () => void }) {
             onChange={(e) => setText(e.target.value)}
             onKeyDown={composerKey}
             onPaste={paste}
-            placeholder={active || creating ? 'message' : 'choose new to start a named chat'}
+            placeholder={
+              creating
+                ? 'message'
+                : active?.room && active.reply_mode === 'mention'
+                  ? forceReply
+                    ? 'message room (wakes agent)'
+                    : 'message room (mention @agent or choose ask agent)'
+                  : active?.room && noReply
+                    ? 'note to room (agent will not reply)'
+                    : active
+                      ? 'message'
+                      : 'choose new or room to start'
+            }
             disabled={sending || (!active && !creating) || (active?.state === 'archived' && !creating)}
             rows={3}
           />
@@ -590,6 +832,25 @@ export function Chat({ onHide }: { onHide: () => void }) {
           return ok;
         }}
       />
+      <StartThread
+        open={!!forkAnchor}
+        onOpenChange={(open) => {
+          if (!open) setForkAnchor(null);
+        }}
+        preview={forkAnchor?.preview || ''}
+        busy={sending}
+        onStart={startThread}
+      />
+      {active?.room && (
+        <RoomPromptDialog
+          open={promptOpen}
+          onOpenChange={setPromptOpen}
+          roomName={active.title}
+          initialPrompt={active.prompt || ''}
+          busy={sending}
+          onSave={saveRoomPrompt}
+        />
+      )}
     </>
   );
 }

@@ -38,6 +38,14 @@ export interface SessionOptions extends StreamOptions {
 }
 export interface ChatSession {
   named?: boolean;
+  room?: boolean;
+  pool?: string;
+  reply_mode?: string;
+  prompt?: string;
+  parent_session?: string;
+  root_seq?: number;
+  root_message?: string;
+  thread_count?: number;
   id: string;
   key: string;
   title: string;
@@ -117,7 +125,7 @@ export interface LiveState {
   overview: { runs: RunResult[]; truncated: boolean };
   system: SystemView;
   automation: AutomationAudit | { id: string; error: string };
-  chats: { pool: string; sessions: ChatSession[] };
+  chats: { pool: string; pools?: string[]; sessions: ChatSession[] };
   improvements: { learnings: Learning[]; edits: MemoryEdit[] };
   embeds: { embeds: EmbedView[] };
   trace: TraceView | { error: string };

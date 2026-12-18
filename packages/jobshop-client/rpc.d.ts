@@ -348,9 +348,15 @@ export interface ChatManageParams {
   action: string;
   id?: string;
   pool?: string;
+  key?: string;
   name?: string;
   text?: string;
   context?: string;
+  prompt?: string;
+  reply_mode?: string;
+  parent_session?: string;
+  root_seq?: number;
+  root_message?: string;
 }
 
 export interface Claim {
@@ -441,6 +447,15 @@ export interface DecisionResolveResult {
 export interface Desk {
   rpc: DeskRPC;
   embeds?: DeskEmbed[];
+  access?: DeskAccess;
+}
+
+export interface DeskAccess {
+  default_role?: string;
+  users?: Record<string, string>;
+  projects?: Record<string, string[]>;
+  tags?: Record<string, string[]>;
+  identities?: Record<string, string[]>;
 }
 
 export interface DeskCommandParams {
@@ -549,7 +564,6 @@ export interface GraphNode {
   fence: number;
   parent_id?: string;
   defer_until?: string;
-  ephemeral?: boolean;
   fields?: unknown;
   meta?: unknown;
   labels?: string[];
@@ -1167,6 +1181,7 @@ export interface RunListParams {
   workflow?: string;
   key?: string;
   limit?: number;
+  requested_by?: string;
 }
 
 export interface RunResult {
@@ -1193,6 +1208,7 @@ export interface RunStartParams {
   title?: string;
   after?: string[];
   force?: boolean;
+  requested_by?: string;
 }
 
 export interface Sandbox {
@@ -1365,6 +1381,7 @@ export interface SessionNewResult {
 
 export interface SessionPromptParams {
   id: string;
+  sender?: string;
 }
 
 export interface SessionPromptResult {
@@ -1429,6 +1446,8 @@ export interface SessionSendParams {
   interrupt?: boolean;
   context?: string;
   attach?: boolean;
+  no_reply?: boolean;
+  reply?: boolean;
 }
 
 export interface SessionSendResult {
@@ -1647,7 +1666,6 @@ export interface Ticket {
   fence: number;
   parent_id?: string;
   defer_until?: string;
-  ephemeral?: boolean;
   fields?: unknown;
   meta?: unknown;
   labels?: string[];
@@ -1832,7 +1850,6 @@ export interface Wait {
   timed_out?: boolean;
   since: string;
   by?: string;
-  checked?: string;
 }
 
 export interface WaitAddParams {
@@ -1868,6 +1885,8 @@ export interface WaitCond {
   workflow?: string;
   check?: string;
   thread?: string;
+  provider?: string;
+  scope?: string;
   from?: string;
   at?: string;
   met?: boolean;
@@ -1888,10 +1907,15 @@ export interface WaitListParams {
 
 export interface Whoami {
   actor: string;
+  user?: string;
   admin: boolean;
+  role?: string;
   session?: string;
   project?: string;
   pool?: string;
+  projects?: string[];
+  tags?: string[];
+  chat_pools?: string[];
 }
 
 export interface WriteKey {

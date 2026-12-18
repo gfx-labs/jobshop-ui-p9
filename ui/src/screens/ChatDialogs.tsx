@@ -5,10 +5,18 @@ import { createSearcher, type SearchSpec } from '../lib/search.ts';
 import type { Chat as ChatInfo } from '../state/ui.ts';
 
 export function chatType(chat: ChatInfo) {
+  if (chat.room) return 'room';
+  if (chat.parent_session) return 'thread';
   if (chat.named) return 'chat';
   if (chat.key.startsWith('escalation:')) return 'escalation';
   if (chat.key.startsWith('attention:')) return 'attention';
   return 'chat';
+}
+
+export function chatDisplayTitle(chat: ChatInfo) {
+  if (chat.room) return '# ' + chat.title;
+  if (chat.parent_session) return '↳ ' + chat.title;
+  return chat.title;
 }
 
 const byRecent = (a: ChatInfo, b: ChatInfo) =>
@@ -19,6 +27,7 @@ const byRecent = (a: ChatInfo, b: ChatInfo) =>
 const chatSearch: SearchSpec<ChatInfo> = {
   fields: [
     { name: 'title', weight: 3, get: (chat) => chat.title },
+    { name: 'pool', weight: 1.5, get: (chat) => chat.pool || '' },
     { name: 'key', weight: 1, get: (chat) => chat.key },
     { name: 'type', weight: 0.5, get: chatType },
   ],
@@ -27,54 +36,356 @@ const chatSearch: SearchSpec<ChatInfo> = {
 };
 
 export function NewChat({
+  pools = [],
+  defaultPool = '',
   onStart,
   finalFocus,
 }: {
-  onStart: (name: string) => void;
+  pools?: string[];
+  defaultPool?: string;
+  onStart: (name: string, pool: string) => void;
   finalFocus: () => HTMLElement | boolean | null;
 }) {
   const [draftName, setDraftName] = useState('');
+  const [draftPool, setDraftPool] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const selectedPool = draftPool || defaultPool || pools[0] || '';
   return (
     <Popover.Portal>
       <Popover.Positioner side="bottom" align="start" sideOffset={4} collisionPadding={8} className="z-20">
         <Popover.Popup
-          className="m-0 w-[min(320px,calc(100vw-2*var(--space-3)))] p-2u text-compact border border-column bg-paper text-inherit"
+          className="m-0 w-[min(340px,calc(100vw-2*var(--space-3)))] p-2u text-compact border border-column bg-paper text-inherit"
           aria-label="New chat"
           initialFocus={input}
           finalFocus={finalFocus}
         >
           <form
-            className="flex items-center gap-2u"
+            className="flex flex-col gap-2u"
             onSubmit={(event) => {
               event.preventDefault();
               const chosen = draftName.trim();
               if (!chosen) return;
               setDraftName('');
-              onStart(chosen);
+              onStart(chosen, selectedPool);
             }}
           >
-            <label htmlFor="new-chat-name">name</label>
-            <input
-              id="new-chat-name"
-              ref={input}
-              className="min-w-0 flex-1 w-0 py-1u px-2u min-h-ctl"
-              value={draftName}
-              onChange={(e) => setDraftName(e.target.value)}
-              maxLength={120}
-              placeholder="ops"
-              required
-            />
-            <button type="submit" className="min-h-ctl">
-              start
-            </button>
-            <Popover.Close type="button" className="min-h-ctl">
-              cancel
-            </Popover.Close>
+            <div className="flex items-center gap-2u">
+              <label htmlFor="new-chat-name">name</label>
+              <input
+                id="new-chat-name"
+                ref={input}
+                className="min-w-0 flex-1 w-0 py-1u px-2u min-h-ctl"
+                value={draftName}
+                onChange={(e) => setDraftName(e.target.value)}
+                maxLength={120}
+                placeholder="ops"
+                required
+              />
+              {pools.length <= 1 && (
+                <>
+                  <button type="submit" className="min-h-ctl">
+                    start
+                  </button>
+                  <Popover.Close type="button" className="min-h-ctl">
+                    cancel
+                  </Popover.Close>
+                </>
+              )}
+            </div>
+            {pools.length > 1 && (
+              <div className="flex items-center gap-2u">
+                <label htmlFor="new-chat-pool">pool</label>
+                <select
+                  id="new-chat-pool"
+                  className="min-w-0 flex-1 py-1u px-2u min-h-ctl mono"
+                  value={selectedPool}
+                  onChange={(e) => setDraftPool(e.target.value)}
+                >
+                  {pools.map((pool) => (
+                    <option key={pool} value={pool}>
+                      {pool}
+                    </option>
+                  ))}
+                </select>
+                <button type="submit" className="min-h-ctl">
+                  start
+                </button>
+                <Popover.Close type="button" className="min-h-ctl">
+                  cancel
+                </Popover.Close>
+              </div>
+            )}
           </form>
         </Popover.Popup>
       </Popover.Positioner>
     </Popover.Portal>
+  );
+}
+
+export function NewRoom({
+  pools = [],
+  defaultPool = '',
+  onCreate,
+  busy = false,
+  error = '',
+}: {
+  pools?: string[];
+  defaultPool?: string;
+  onCreate: (opts: { name: string; pool: string; replyMode: 'mention' | 'always'; prompt: string }) => void;
+  busy?: boolean;
+  error?: string;
+}) {
+  const [draftName, setDraftName] = useState('');
+  const [draftPool, setDraftPool] = useState('');
+  const [replyMode, setReplyMode] = useState<'mention' | 'always'>('mention');
+  const [prompt, setPrompt] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const selectedPool = draftPool || defaultPool || pools[0] || '';
+  return (
+    <Popover.Portal>
+      <Popover.Positioner side="bottom" align="start" sideOffset={4} collisionPadding={8} className="z-20">
+        <Popover.Popup
+          className="m-0 w-[min(380px,calc(100vw-2*var(--space-3)))] p-3u text-compact border border-column bg-paper text-inherit"
+          aria-label="New room"
+          initialFocus={input}
+        >
+          <form
+            className="flex flex-col gap-2u"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const chosen = draftName.trim();
+              if (!chosen || busy) return;
+              onCreate({
+                name: chosen,
+                pool: (pools.length > 0 ? selectedPool : draftPool).trim(),
+                replyMode,
+                prompt: prompt.trim(),
+              });
+              setDraftName('');
+              setDraftPool('');
+              setPrompt('');
+            }}
+          >
+            {error && (
+              <p className="error m-0" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="flex items-center gap-2u">
+              <label htmlFor="new-room-name" className="w-[50px] shrink-0">
+                name
+              </label>
+              <input
+                id="new-room-name"
+                ref={input}
+                className="min-w-0 flex-1 w-0 py-1u px-2u min-h-ctl"
+                value={draftName}
+                onChange={(e) => setDraftName(e.target.value)}
+                maxLength={120}
+                placeholder="retail-ops"
+                required
+              />
+            </div>
+            <div className="flex items-center gap-2u">
+              <label htmlFor="new-room-pool" className="w-[50px] shrink-0">
+                pool
+              </label>
+              {pools.length > 0 ? (
+                <select
+                  id="new-room-pool"
+                  className="min-w-0 flex-1 py-1u px-2u min-h-ctl mono"
+                  value={selectedPool}
+                  onChange={(e) => setDraftPool(e.target.value)}
+                >
+                  {pools.map((pool) => (
+                    <option key={pool} value={pool}>
+                      {pool}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id="new-room-pool"
+                  className="min-w-0 flex-1 w-0 py-1u px-2u min-h-ctl mono"
+                  value={draftPool}
+                  onChange={(e) => setDraftPool(e.target.value)}
+                  placeholder="default chat pool"
+                />
+              )}
+            </div>
+            <div className="flex items-center gap-2u">
+              <span className="w-[50px] shrink-0">mode</span>
+              <button
+                type="button"
+                className={replyMode === 'mention' ? 'chosen min-h-ctl' : 'min-h-ctl'}
+                aria-pressed={replyMode === 'mention'}
+                onClick={() => setReplyMode('mention')}
+              >
+                @mention
+              </button>
+              <button
+                type="button"
+                className={replyMode === 'always' ? 'chosen min-h-ctl' : 'min-h-ctl'}
+                aria-pressed={replyMode === 'always'}
+                onClick={() => setReplyMode('always')}
+              >
+                always
+              </button>
+            </div>
+            <div className="flex flex-col gap-1u">
+              <label htmlFor="new-room-prompt" className="text-small muted">
+                room prompt (optional)
+              </label>
+              <textarea
+                id="new-room-prompt"
+                className="w-full min-h-[56px] max-h-[160px] resize-y"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                rows={2}
+                placeholder="Instructions for this room and its threads"
+              />
+            </div>
+            <div className="flex items-center gap-2u pt-1u">
+              <button type="submit" className="min-h-ctl" disabled={busy || !draftName.trim()}>
+                {busy ? 'creating…' : 'create room'}
+              </button>
+              <Popover.Close type="button" className="min-h-ctl">
+                cancel
+              </Popover.Close>
+            </div>
+          </form>
+        </Popover.Popup>
+      </Popover.Positioner>
+    </Popover.Portal>
+  );
+}
+
+export function RoomPromptDialog({
+  open,
+  onOpenChange,
+  roomName,
+  initialPrompt,
+  busy = false,
+  onSave,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  roomName: string;
+  initialPrompt: string;
+  busy?: boolean;
+  onSave: (prompt: string) => Promise<boolean>;
+}) {
+  const [draft, setDraft] = useState(initialPrompt);
+  const [synced, setSynced] = useState(false);
+  if (open && !synced) {
+    setDraft(initialPrompt);
+    setSynced(true);
+  } else if (!open && synced) {
+    setSynced(false);
+  }
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 bg-[#0004] z-30" />
+        <Dialog.Popup
+          className="fixed z-31 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col gap-3u w-[min(520px,calc(100vw-24px))] max-h-[calc(100dvh-24px)] p-4u bg-paper text-inherit border border-column"
+          aria-label="Room prompt"
+        >
+          <strong className="text-compact">room prompt: # {roomName}</strong>
+          <label htmlFor="edit-room-prompt" className="text-small muted">
+            injected alongside the pool prompt for this room and its threads (leave blank to clear)
+          </label>
+          <textarea
+            id="edit-room-prompt"
+            className="w-full min-h-[120px] max-h-[50dvh] resize-y"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            rows={5}
+            placeholder="Room-specific instructions"
+          />
+          <div className="flex gap-4u">
+            <button
+              disabled={busy}
+              onClick={async () => {
+                if (await onSave(draft.trim())) onOpenChange(false);
+              }}
+            >
+              {busy ? 'saving…' : 'save prompt'}
+            </button>
+            <Dialog.Close>cancel</Dialog.Close>
+          </div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+export function StartThread({
+  open,
+  onOpenChange,
+  preview,
+  busy = false,
+  onStart,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  preview: string;
+  busy?: boolean;
+  onStart: (opts: { title: string; text: string }) => Promise<boolean>;
+}) {
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 bg-[#0004] z-30" />
+        <Dialog.Popup
+          className="fixed z-31 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col gap-3u w-[min(520px,calc(100vw-24px))] max-h-[calc(100dvh-24px)] p-4u bg-paper text-inherit border border-column"
+          aria-label="Start thread"
+        >
+          <strong className="text-compact">start thread</strong>
+          {preview && <p className="m-0 p-2u border border-rule bg-hi text-small muted wrap-anywhere">{preview}</p>}
+          <div className="flex items-center gap-2u">
+            <label htmlFor="thread-title" className="text-small">
+              title
+            </label>
+            <input
+              id="thread-title"
+              className="min-w-0 flex-1 py-1u px-2u min-h-ctl"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={120}
+              placeholder="optional thread name"
+            />
+          </div>
+          <label htmlFor="thread-text" className="text-small">
+            first message
+          </label>
+          <textarea
+            id="thread-text"
+            className="w-full min-h-[100px] max-h-[45dvh] resize-y"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={4}
+            placeholder="message for this thread"
+          />
+          <div className="flex gap-4u">
+            <button
+              disabled={!text.trim() || busy}
+              onClick={async () => {
+                if (await onStart({ title: title.trim(), text: text.trim() })) {
+                  setTitle('');
+                  setText('');
+                }
+              }}
+            >
+              {busy ? 'starting…' : 'start thread'}
+            </button>
+            <Dialog.Close>cancel</Dialog.Close>
+          </div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -98,14 +409,17 @@ export function ChatPicker({
   onSelect: (chat: ChatInfo) => void;
 }) {
   const [search, setSearch] = useState('');
-  const [archived, setArchived] = useState(false);
+  const [tab, setTab] = useState<'recent' | 'rooms' | 'archived'>('recent');
   const body = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
+  const roomCount = useMemo(() => chats.filter((chat) => chat.state !== 'archived' && chat.room).length, [chats]);
   const archivedCount = useMemo(() => chats.filter((chat) => chat.state === 'archived').length, [chats]);
   const pool = useMemo(() => {
     const all = active && !chats.some((chat) => chat.id === active.id) ? [...chats, active] : chats;
-    return all.filter((chat) => (chat.state === 'archived') === archived);
-  }, [chats, active, archived]);
+    if (tab === 'archived') return all.filter((chat) => chat.state === 'archived');
+    if (tab === 'rooms') return all.filter((chat) => chat.state !== 'archived' && (chat.room || chat.parent_session));
+    return all.filter((chat) => chat.state !== 'archived');
+  }, [chats, active, tab]);
   const searcher = useMemo(() => createSearcher(pool, chatSearch), [pool]);
   const shown = useMemo(
     () => (search.trim() ? searcher.search(search) : pool.toSorted(byRecent)),
@@ -118,7 +432,9 @@ export function ChatPicker({
       onOpenChange={(next) => {
         if (next) {
           setSearch('');
-          setArchived(active?.state === 'archived');
+          setTab(
+            active?.state === 'archived' ? 'archived' : active?.room || active?.parent_session ? 'rooms' : 'recent',
+          );
         }
         onOpenChange(next);
       }}
@@ -146,7 +462,7 @@ export function ChatPicker({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 aria-label="Search chats"
-                placeholder="search chats"
+                placeholder="search rooms & chats"
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && shown[0]) {
                     event.preventDefault();
@@ -161,23 +477,33 @@ export function ChatPicker({
             </div>
             <div className="flex items-center gap-[5px] px-3u pb-[5px] border-b border-rule">
               <button
-                className={!archived ? 'chosen' : undefined}
-                aria-pressed={!archived}
-                onClick={() => setArchived(false)}
+                className={tab === 'recent' ? 'chosen' : undefined}
+                aria-pressed={tab === 'recent'}
+                onClick={() => setTab('recent')}
               >
                 recent
               </button>
               <button
-                className={archived ? 'chosen' : undefined}
-                aria-pressed={archived}
-                onClick={() => setArchived(true)}
+                className={tab === 'rooms' ? 'chosen' : undefined}
+                aria-pressed={tab === 'rooms'}
+                onClick={() => setTab('rooms')}
+              >
+                rooms ({roomCount})
+              </button>
+              <button
+                className={tab === 'archived' ? 'chosen' : undefined}
+                aria-pressed={tab === 'archived'}
+                onClick={() => setTab('archived')}
               >
                 archived ({archivedCount})
               </button>
               <span className="ml-auto text-small text-muted">newest first</span>
             </div>
             <div className="chat-archive overflow-auto min-h-0 shrink border-b border-column" ref={body}>
-              <table className="rows table-fixed" aria-label={archived ? 'Archived chats' : 'Recent chats'}>
+              <table
+                className="rows table-fixed"
+                aria-label={tab === 'archived' ? 'Archived chats' : tab === 'rooms' ? 'Rooms' : 'Recent chats'}
+              >
                 <thead>
                   <tr>
                     <th scope="col" className="py-[5px] px-page border-b border-rule wrap-anywhere">
@@ -202,12 +528,14 @@ export function ChatPicker({
                             aria-pressed={chosen}
                             onClick={() => onSelect(chat)}
                           >
-                            {chat.title}
+                            {chatDisplayTitle(chat)}
                             {chat.state === 'working' ? ' ●' : ''}
                           </button>
                         </td>
                         <td className="py-[5px] px-page border-b border-rule wrap-anywhere text-muted">
                           {chatType(chat)}
+                          {chat.pool ? ' · ' + chat.pool : ''}
+                          {chat.room && chat.reply_mode === 'mention' ? ' · @' : ''}
                         </td>
                         <td className="py-[5px] px-page border-b border-rule wrap-anywhere">
                           {chat.updated ? (
@@ -223,7 +551,13 @@ export function ChatPicker({
               </table>
               {!shown.length && (
                 <p className="px-page text-muted">
-                  {search ? 'No matching chats.' : archived ? 'No archived chats.' : 'No chats yet. Choose New.'}
+                  {search
+                    ? 'No matching chats.'
+                    : tab === 'archived'
+                      ? 'No archived chats.'
+                      : tab === 'rooms'
+                        ? 'No rooms yet. Choose room.'
+                        : 'No chats yet. Choose New.'}
                 </p>
               )}
             </div>

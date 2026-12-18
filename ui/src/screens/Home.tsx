@@ -1,19 +1,22 @@
+import { Popover } from '@base-ui/react/popover';
 import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
-import { memo, useMemo } from 'react';
-import type { AttentionItem } from '../../../packages/jobshop-client/rpc.js';
+import { memo, useMemo, useState } from 'react';
+import type { AttentionItem, SessionInfo } from '../../../packages/jobshop-client/rpc.js';
 import { Markdown } from '../components/Markdown.tsx';
 import { TitleAction } from '../components/TitleAction.tsx';
 import { ticketMenuRef, TicketMenuButton } from '../components/TicketMenu.tsx';
 import { parseTitle } from '../lib/titles.ts';
 import { activityOf } from '../lib/activity.ts';
+import { client } from '../lib/api.ts';
 import { ago, type Flight } from '../lib/model.ts';
 import { useDeskRoute, useUrlText } from '../lib/route.ts';
 import { useShortcuts } from '../lib/shortcuts.ts';
 import { state as ticketState, statusLetter } from '../lib/trace.ts';
-import { answer, attach, discuss, openTrace, toggleSince, triage } from '../state/actions.ts';
-import { attention, lastFocusAtom, nowAtom, truncatedAtom } from '../state/live.ts';
+import { answer, attach, discuss, openChatSession, openTrace, toggleSince, triage } from '../state/actions.ts';
+import { attention, chatPoolAtom, chatPoolsAtom, lastFocusAtom, nowAtom, truncatedAtom } from '../state/live.ts';
 import {
   busyAtom,
+  chatListAtom,
   collapsedAtom,
   currentItemAtom,
   currentKeyAtom,
@@ -24,7 +27,9 @@ import {
   noteAtom,
   sortOldestAtom,
   watchedSessionAtom,
+  type Chat as ChatInfo,
 } from '../state/ui.ts';
+import { NewRoom } from './ChatDialogs.tsx';
 
 const minuteOf = (t: number) => Math.floor(t / 60000) * 60000;
 
@@ -40,6 +45,7 @@ export function Home() {
       <Waiting />
       <NotMoving />
       <InFlight />
+      <Rooms />
       <HomeShortcuts />
     </>
   );
@@ -412,3 +418,151 @@ const FlightRow = memo(function FlightRow({ row, now }: { row: Flight; now: numb
     </tr>
   );
 });
+
+function Rooms() {
+  const chats = useAtomValue(chatListAtom);
+  const defaultPool = useAtomValue(chatPoolAtom);
+  const chatPools = useAtomValue(chatPoolsAtom);
+  const collapsed = useAtomValue(collapsedAtom).rooms;
+  const now = minuteOf(useAtomValue(nowAtom));
+  const [newRoomOpen, setNewRoomOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [roomError, setRoomError] = useState('');
+
+  const { rooms, threadsByParent } = useMemo(() => {
+    const openRooms: ChatInfo[] = [];
+    const byParent = new Map<string, ChatInfo[]>();
+    for (const chat of chats) {
+      if (chat.state === 'archived') continue;
+      if (chat.room) openRooms.push(chat);
+      else if (chat.parent_session) {
+        const list = byParent.get(chat.parent_session) || [];
+        list.push(chat);
+        byParent.set(chat.parent_session, list);
+      }
+    }
+    openRooms.sort((a, b) => (b.updated || '').localeCompare(a.updated || '') || a.title.localeCompare(b.title));
+    return { rooms: openRooms, threadsByParent: byParent };
+  }, [chats]);
+
+  async function createRoom(opts: { name: string; pool: string; replyMode: 'mention' | 'always'; prompt: string }) {
+    setCreating(true);
+    setRoomError('');
+    try {
+      const info = await client.post<SessionInfo>('api/chat/manage', {
+        action: 'room',
+        name: opts.name,
+        pool: opts.pool || undefined,
+        reply_mode: opts.replyMode,
+        prompt: opts.prompt || undefined,
+      });
+      const fields = info.ticket?.fields as
+        | { key?: string; reply_mode?: string; prompt?: string; suspended?: boolean }
+        | undefined;
+      setNewRoomOpen(false);
+      openChatSession({
+        id: info.id,
+        key: fields?.key || 'room:' + info.id,
+        pool: info.ticket?.pool || opts.pool || undefined,
+        title: info.display_name || opts.name,
+        named: true,
+        room: true,
+        reply_mode: fields?.reply_mode || opts.replyMode,
+        prompt: fields?.prompt || opts.prompt || undefined,
+        alive: info.alive,
+        state: info.busy ? 'working' : fields?.suspended ? 'suspended' : 'idle',
+        updated: info.ticket?.updated_at || new Date().toISOString(),
+      });
+    } catch (e) {
+      setRoomError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  return (
+    <section className="rooms" id="rooms" aria-label="Rooms">
+      <div className="tag">
+        <Collapse name="rooms" label="rooms" />
+        <span className="mono">/rooms</span>
+        <Popover.Root
+          open={newRoomOpen}
+          onOpenChange={(next) => {
+            setNewRoomOpen(next);
+            if (next) setRoomError('');
+          }}
+        >
+          <Popover.Trigger disabled={creating}>new room</Popover.Trigger>
+          <NewRoom
+            pools={chatPools}
+            defaultPool={defaultPool}
+            onCreate={(opts) => void createRoom(opts)}
+            busy={creating}
+            error={roomError}
+          />
+        </Popover.Root>
+        <span className="push-right muted">{rooms.length}</span>
+      </div>
+      {!collapsed && (
+        <div className="section-body rows">
+          {!rooms.length ? (
+            <p className="muted">No rooms yet. Choose new room to start a multi-user channel.</p>
+          ) : (
+            <table className="rows" aria-label="Rooms">
+              <thead>
+                <tr>
+                  <th scope="col">room</th>
+                  <th scope="col" className="wide">
+                    pool
+                  </th>
+                  <th scope="col">mode</th>
+                  <th scope="col">threads</th>
+                  <th scope="col">updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rooms.map((room) => {
+                  const threads = threadsByParent.get(room.id) || [];
+                  return <RoomRows key={room.id} room={room} threads={threads} now={now} />;
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function RoomRows({ room, threads, now }: { room: ChatInfo; threads: ChatInfo[]; now: number }) {
+  return (
+    <>
+      <tr>
+        <td>
+          <button className="text-left" onClick={() => openChatSession(room)}>
+            <b># {room.title}</b>
+            {room.state === 'working' ? ' ●' : ''}
+          </button>
+        </td>
+        <td className="wide mono muted">{room.pool || '–'}</td>
+        <td className="muted">{room.reply_mode === 'mention' ? '@mention' : 'always'}</td>
+        <td className="muted">{threads.length || room.thread_count || '–'}</td>
+        <td className="muted">{room.updated ? ago(room.updated, now) : '–'}</td>
+      </tr>
+      {threads.map((thread) => (
+        <tr key={thread.id}>
+          <td className="pl-5u">
+            <button className="text-left muted" onClick={() => openChatSession(thread)}>
+              ↳ {thread.title}
+              {thread.state === 'working' ? ' ●' : ''}
+            </button>
+          </td>
+          <td className="wide mono muted">thread</td>
+          <td className="muted">{thread.root_seq ? 'seq ' + thread.root_seq : '–'}</td>
+          <td className="muted">–</td>
+          <td className="muted">{thread.updated ? ago(thread.updated, now) : '–'}</td>
+        </tr>
+      ))}
+    </>
+  );
+}

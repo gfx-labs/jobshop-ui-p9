@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  BACKEND_REF: c1ff5f52c89e80fa601e249a2310ec107dab859e
+  BACKEND_REF: 0687e0920846bd3c965f85f106a4c1d9f0386f10
 
 jobs:
   ui:

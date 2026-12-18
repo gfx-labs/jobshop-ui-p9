@@ -94,6 +94,10 @@ export const pendingAtom = atom<Record<string, boolean>>({});
 // Desk can see, and the controller still checks its own.
 export const rpcMethodsAtom = atom<string[] | null>(null);
 
+// Whether this Desk user has admin rights to create/configure rooms and
+// manage gateway bindings (room.binding.put is exposed only to admins).
+export const isAdminAtom = atom((get) => !!get(rpcMethodsAtom)?.includes('room.binding.put'));
+
 // The segment the timeline chart last chose (JOB-185): the detail pane opens
 // its events tab on that entry. n counts choices, so choosing the same bar
 // again scrolls to it again.

@@ -325,6 +325,7 @@ export function RoomGatewaysDialog({
   onOpenChange,
   roomName,
   bindings = [],
+  canEdit = false,
   busy = false,
   error = '',
   onBind,
@@ -334,6 +335,7 @@ export function RoomGatewaysDialog({
   onOpenChange: (open: boolean) => void;
   roomName: string;
   bindings?: ChatInfo['bindings'];
+  canEdit?: boolean;
   busy?: boolean;
   error?: string;
   onBind: (opts: {
@@ -382,85 +384,96 @@ export function RoomGatewaysDialog({
                       {b.source === 'config' ? ' · config' : ''}
                     </div>
                   </div>
-                  <button type="button" disabled={busy} onClick={() => void onUnbind(b.gateway, b.channel)}>
-                    remove
-                  </button>
+                  {canEdit && (
+                    <button type="button" disabled={busy} onClick={() => void onUnbind(b.gateway, b.channel)}>
+                      remove
+                    </button>
+                  )}
                 </div>
               ))
             )}
           </div>
-          <form
-            className="flex flex-col gap-2u border-t border-column pt-3u"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!gateway.trim() || !channel.trim() || busy) return;
-              const ok = await onBind({
-                gateway: gateway.trim(),
-                channel: channel.trim(),
-                label: label.trim(),
-                direction,
-                relayHumans,
-              });
-              if (ok) {
-                setGateway('');
-                setChannel('');
-                setLabel('');
-                setDirection('bidirectional');
-                setRelayHumans(true);
-              }
-            }}
-          >
-            <div className="flex gap-2u">
-              <input
-                aria-label="Gateway"
-                className="min-w-0 flex-1 py-1u px-2u min-h-ctl"
-                value={gateway}
-                onChange={(e) => setGateway(e.target.value)}
-                placeholder="gateway (discord, slack)"
-              />
-              <input
-                aria-label="Channel ID"
-                className="min-w-0 flex-1 py-1u px-2u min-h-ctl mono"
-                value={channel}
-                onChange={(e) => setChannel(e.target.value)}
-                placeholder="channel id"
-              />
+          {canEdit ? (
+            <form
+              className="flex flex-col gap-2u border-t border-column pt-3u"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!gateway.trim() || !channel.trim() || busy) return;
+                const ok = await onBind({
+                  gateway: gateway.trim(),
+                  channel: channel.trim(),
+                  label: label.trim(),
+                  direction,
+                  relayHumans,
+                });
+                if (ok) {
+                  setGateway('');
+                  setChannel('');
+                  setLabel('');
+                  setDirection('bidirectional');
+                  setRelayHumans(true);
+                }
+              }}
+            >
+              <div className="flex gap-2u">
+                <input
+                  aria-label="Gateway"
+                  className="min-w-0 flex-1 py-1u px-2u min-h-ctl"
+                  value={gateway}
+                  onChange={(e) => setGateway(e.target.value)}
+                  placeholder="gateway (discord, slack)"
+                />
+                <input
+                  aria-label="Channel ID"
+                  className="min-w-0 flex-1 py-1u px-2u min-h-ctl mono"
+                  value={channel}
+                  onChange={(e) => setChannel(e.target.value)}
+                  placeholder="channel id"
+                />
+              </div>
+              <div className="flex gap-2u">
+                <input
+                  aria-label="Channel label"
+                  className="min-w-0 flex-1 py-1u px-2u min-h-ctl"
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                  placeholder="label (optional, e.g. #ops)"
+                />
+                <select
+                  aria-label="Binding direction"
+                  className="py-1u px-2u min-h-ctl"
+                  value={direction}
+                  onChange={(e) => setDirection(e.target.value as 'bidirectional' | 'inbound' | 'outbound')}
+                >
+                  <option value="bidirectional">bidirectional</option>
+                  <option value="inbound">inbound only</option>
+                  <option value="outbound">outbound only</option>
+                </select>
+              </div>
+              <label className="flex items-center gap-2u text-small muted">
+                <input type="checkbox" checked={relayHumans} onChange={(e) => setRelayHumans(e.target.checked)} />
+                relay human messages across gateways
+              </label>
+              {error && (
+                <p className="error m-0" role="alert">
+                  {error}
+                </p>
+              )}
+              <div className="flex gap-4u pt-1u">
+                <button type="submit" disabled={busy || !gateway.trim() || !channel.trim()}>
+                  {busy ? 'binding…' : 'add binding'}
+                </button>
+                <Dialog.Close type="button">close</Dialog.Close>
+              </div>
+            </form>
+          ) : (
+            <div className="flex gap-4u border-t border-column pt-3u">
+              <span className="text-small muted">admin role required to edit bindings</span>
+              <Dialog.Close type="button" className="ml-auto">
+                close
+              </Dialog.Close>
             </div>
-            <div className="flex gap-2u">
-              <input
-                aria-label="Channel label"
-                className="min-w-0 flex-1 py-1u px-2u min-h-ctl"
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-                placeholder="label (optional, e.g. #ops)"
-              />
-              <select
-                aria-label="Binding direction"
-                className="py-1u px-2u min-h-ctl"
-                value={direction}
-                onChange={(e) => setDirection(e.target.value as 'bidirectional' | 'inbound' | 'outbound')}
-              >
-                <option value="bidirectional">bidirectional</option>
-                <option value="inbound">inbound only</option>
-                <option value="outbound">outbound only</option>
-              </select>
-            </div>
-            <label className="flex items-center gap-2u text-small muted">
-              <input type="checkbox" checked={relayHumans} onChange={(e) => setRelayHumans(e.target.checked)} />
-              relay human messages across gateways
-            </label>
-            {error && (
-              <p className="error m-0" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="flex gap-4u pt-1u">
-              <button type="submit" disabled={busy || !gateway.trim() || !channel.trim()}>
-                {busy ? 'binding…' : 'add binding'}
-              </button>
-              <Dialog.Close type="button">close</Dialog.Close>
-            </div>
-          </form>
+          )}
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

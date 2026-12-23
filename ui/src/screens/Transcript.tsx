@@ -446,48 +446,84 @@ const Row = memo(function Row({
                 />
               </div>
             ))}
-            {message.context && (
-              <details className="controller-context" {...details(':context')}>
-                <summary>controller context</summary>
-                <div className="markdown" dangerouslySetInnerHTML={{ __html: md(message.context) }} />
-              </details>
-            )}
-            {/* A turn with no human message is all context: its raw prompt
-                is the same text, so it is not shown a second time. */}
-            {rawExtra(message.raw_prompt, message.context) !== '' && (
-              <details className="raw-prompt" {...details(':raw')}>
-                <summary>raw model prompt</summary>
-                <pre>{rawExtra(message.raw_prompt, message.context)}</pre>
-              </details>
+            {(message.context || rawExtra(message.raw_prompt, message.context) !== '') && (
+              <div className="debug-tray">
+                {message.context && (
+                  <details className="controller-context debug-chip" {...details(':context')}>
+                    <summary title="Controller context" aria-label="Controller context">
+                      <span className="debug-icon" aria-hidden="true">
+                        ⓘ
+                      </span>
+                      <span className="debug-label">controller context</span>
+                    </summary>
+                    <div className="markdown" dangerouslySetInnerHTML={{ __html: md(message.context) }} />
+                  </details>
+                )}
+                {/* A turn with no human message is all context: its raw prompt
+                    is the same text, so it is not shown a second time. */}
+                {rawExtra(message.raw_prompt, message.context) !== '' && (
+                  <details className="raw-prompt debug-chip" {...details(':raw')}>
+                    <summary title="Raw model prompt" aria-label="Raw model prompt">
+                      <span className="debug-icon mono" aria-hidden="true">
+                        {'{}'}
+                      </span>
+                      <span className="debug-label">raw model prompt</span>
+                    </summary>
+                    <pre>{rawExtra(message.raw_prompt, message.context)}</pre>
+                  </details>
+                )}
+              </div>
             )}
           </>
         ) : (
-          <>
-            {message.context && (
-              <details className="controller-context" {...details(':context')}>
-                <summary>controller context</summary>
-                <div className="markdown" dangerouslySetInnerHTML={{ __html: md(message.context) }} />
-              </details>
-            )}
-            {message.text && (
-              <details className="controller-context legacy-prompt" {...details(':legacy')}>
-                <summary>legacy prompt</summary>
-                <pre>{message.text}</pre>
-              </details>
-            )}
-          </>
+          (message.context || message.text) && (
+            <div className="debug-tray">
+              {message.context && (
+                <details className="controller-context debug-chip" {...details(':context')}>
+                  <summary title="Controller context" aria-label="Controller context">
+                    <span className="debug-icon" aria-hidden="true">
+                      ⓘ
+                    </span>
+                    <span className="debug-label">controller context</span>
+                  </summary>
+                  <div className="markdown" dangerouslySetInnerHTML={{ __html: md(message.context) }} />
+                </details>
+              )}
+              {message.text && (
+                <details className="controller-context legacy-prompt debug-chip" {...details(':legacy')}>
+                  <summary title="Legacy prompt" aria-label="Legacy prompt">
+                    <span className="debug-icon mono" aria-hidden="true">
+                      ⌘
+                    </span>
+                    <span className="debug-label">legacy prompt</span>
+                  </summary>
+                  <pre>{message.text}</pre>
+                </details>
+              )}
+            </div>
+          )
         )}
         {images('User attachment')}
       </>
     );
   }
   if (message.tool) {
+    const status = message.tool.status || '';
+    const glyph =
+      status === 'failed' || status === 'error'
+        ? '!'
+        : status === 'running' || status === 'pending' || status === 'in_progress'
+          ? '…'
+          : '✓';
     return (
       <>
         {lead && <Speaker label={agent} side="agent" />}
-        <details className="tool mono" {...details(':tool')}>
-          <summary>
-            {message.tool.intent || message.tool.title || 'tool'} · {message.tool.status}
+        <details className="tool mono" data-status={status} {...details(':tool')}>
+          <summary title={`${message.tool.intent || message.tool.title || 'tool'} (${status})`}>
+            <span className="tool-glyph" aria-hidden="true">
+              {glyph}
+            </span>
+            <span className="tool-title">{message.tool.intent || message.tool.title || 'tool'}</span>
           </summary>
           <pre>{[message.tool.target, message.tool.input, message.tool.output].filter(Boolean).join('\n')}</pre>
           {images('Tool output')}
@@ -532,15 +568,20 @@ function ThreadLinks({
 }) {
   if (!anchored.length && !onFork) return null;
   return (
-    <div className="flex flex-wrap items-center gap-3u pt-1u text-small">
+    <div className="thread-links">
       {anchored.map((th) => (
-        <button key={th.id} type="button" onClick={() => onOpenThread?.(th)}>
+        <button key={th.id} type="button" className="thread-chip" onClick={() => onOpenThread?.(th)}>
           ↳ {th.title}
         </button>
       ))}
       {onFork && (
-        <button type="button" className="muted" onClick={onFork}>
-          thread
+        <button
+          type="button"
+          className="thread-fork-btn muted"
+          onClick={onFork}
+          title="Start a thread from this message"
+        >
+          ↳ thread
         </button>
       )}
     </div>

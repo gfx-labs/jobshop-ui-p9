@@ -12,8 +12,27 @@ import { ago, type Flight } from '../lib/model.ts';
 import { useDeskRoute, useUrlText } from '../lib/route.ts';
 import { useShortcuts } from '../lib/shortcuts.ts';
 import { state as ticketState, statusLetter } from '../lib/trace.ts';
-import { answer, attach, discuss, openChatSession, openTrace, toggleSince, triage } from '../state/actions.ts';
-import { attention, chatPoolAtom, chatPoolsAtom, lastFocusAtom, nowAtom, truncatedAtom } from '../state/live.ts';
+import {
+  answer,
+  attach,
+  discuss,
+  goSection,
+  navigate,
+  openChatSession,
+  openTrace,
+  toggleSince,
+  triage,
+} from '../state/actions.ts';
+import {
+  attention,
+  chatPoolAtom,
+  chatPoolsAtom,
+  connectedAtom,
+  lastFocusAtom,
+  nowAtom,
+  systemAtom,
+  truncatedAtom,
+} from '../state/live.ts';
 import {
   busyAtom,
   chatListAtom,
@@ -43,12 +62,74 @@ export function Home() {
   return (
     <>
       {route.since && <SinceBar />}
-      <Rooms />
+      <OverviewStatus />
       <Waiting />
+      <Rooms />
       <NotMoving />
       <InFlight />
       <HomeShortcuts />
     </>
+  );
+}
+
+function OverviewStatus() {
+  const waitingCount = useAtomValue(attention.ids).length;
+  const flights = useAtomValue(flightsAtom);
+  const chats = useAtomValue(chatListAtom);
+  const connected = useAtomValue(connectedAtom);
+  const system = useAtomValue(systemAtom);
+
+  const openRooms = useMemo(() => chats.filter((c) => c.state !== 'archived' && c.room), [chats]);
+  const workingRooms = useMemo(() => openRooms.filter((c) => c.state === 'working').length, [openRooms]);
+  const openEscalations = useMemo(
+    () =>
+      chats.filter(
+        (c) => c.state !== 'archived' && (c.key.startsWith('escalation:') || c.key.startsWith('attention:')),
+      ),
+    [chats],
+  );
+  const stalledCount = useMemo(() => flights.filter((f) => f.stalled && !f.hold).length, [flights]);
+  const activeSessions = system?.sessions?.filter((s) => s.alive).length ?? 0;
+
+  return (
+    <section className="overview-status" aria-label="Overview status">
+      <button
+        type="button"
+        className={'status-card' + (waitingCount > 0 ? ' alert' : '')}
+        onClick={() => goSection('waiting')}
+      >
+        <span className="status-card-label">escalations</span>
+        <strong className="status-card-value mono">{waitingCount}</strong>
+        <span className="status-card-meta muted">
+          {waitingCount === 0
+            ? 'all clear'
+            : openEscalations.length > 0
+              ? `${openEscalations.length} open chat${openEscalations.length === 1 ? '' : 's'}`
+              : 'waiting on you'}
+        </span>
+      </button>
+      <button type="button" className="status-card" onClick={() => navigate('rooms')}>
+        <span className="status-card-label">rooms</span>
+        <strong className="status-card-value mono">{openRooms.length}</strong>
+        <span className="status-card-meta muted">
+          {workingRooms > 0 ? `${workingRooms} active` : openRooms.length ? 'open workspace ▸' : 'none yet'}
+        </span>
+      </button>
+      <button type="button" className="status-card" onClick={() => goSection('inflight')}>
+        <span className="status-card-label">in flight</span>
+        <strong className="status-card-value mono">{flights.length}</strong>
+        <span className="status-card-meta muted">
+          {stalledCount > 0 ? `${stalledCount} stalled` : 'moving normally'}
+        </span>
+      </button>
+      <button type="button" className="status-card" onClick={() => navigate('system')}>
+        <span className="status-card-label">system</span>
+        <strong className="status-card-value mono">{connected ? 'ok' : 'offline'}</strong>
+        <span className="status-card-meta muted">
+          {system ? `${activeSessions} live · ${system.status?.tick_seconds?.toFixed(1) || '0'}s` : 'connecting…'}
+        </span>
+      </button>
+    </section>
   );
 }
 
@@ -428,13 +509,16 @@ export function Rooms() {
   const isAdmin = useAtomValue(isAdminAtom);
   const collapsed = useAtomValue(collapsedAtom).rooms && route.view === 'home';
   const now = minuteOf(useAtomValue(nowAtom));
+  const waitingKeys = useAtomValue(attention.ids);
   const [newRoomOpen, setNewRoomOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [roomError, setRoomError] = useState('');
 
-  const { rooms, threadsByParent } = useMemo(() => {
+  const { rooms, threadsByParent, escalations, directChats } = useMemo(() => {
     const openRooms: ChatInfo[] = [];
     const byParent = new Map<string, ChatInfo[]>();
+    const esc: ChatInfo[] = [];
+    const direct: ChatInfo[] = [];
     for (const chat of chats) {
       if (chat.state === 'archived') continue;
       if (chat.room) openRooms.push(chat);
@@ -442,10 +526,19 @@ export function Rooms() {
         const list = byParent.get(chat.parent_session) || [];
         list.push(chat);
         byParent.set(chat.parent_session, list);
+      } else if (chat.key.startsWith('escalation:') || chat.key.startsWith('attention:')) {
+        esc.push(chat);
+      } else {
+        direct.push(chat);
       }
     }
-    openRooms.sort((a, b) => (b.updated || '').localeCompare(a.updated || '') || a.title.localeCompare(b.title));
-    return { rooms: openRooms, threadsByParent: byParent };
+    const byRecent = (a: ChatInfo, b: ChatInfo) =>
+      (b.updated || '').localeCompare(a.updated || '') || a.title.localeCompare(b.title);
+    openRooms.sort(byRecent);
+    esc.sort(byRecent);
+    direct.sort(byRecent);
+    for (const list of byParent.values()) list.sort(byRecent);
+    return { rooms: openRooms, threadsByParent: byParent, escalations: esc, directChats: direct };
   }, [chats]);
 
   async function createRoom(opts: { name: string; pool: string; replyMode: 'mention' | 'always'; prompt: string }) {
@@ -483,29 +576,165 @@ export function Rooms() {
     }
   }
 
+  const newRoomControl = isAdmin && (
+    <Popover.Root
+      open={newRoomOpen}
+      onOpenChange={(next) => {
+        setNewRoomOpen(next);
+        if (next) setRoomError('');
+      }}
+    >
+      <Popover.Trigger disabled={creating}>{route.view === 'rooms' ? '+ room' : 'new room'}</Popover.Trigger>
+      <NewRoom
+        pools={chatPools}
+        defaultPool={defaultPool}
+        onCreate={(opts) => void createRoom(opts)}
+        busy={creating}
+        error={roomError}
+      />
+    </Popover.Root>
+  );
+
+  // Full Hermes-style channel & escalation sidebar on ?view=rooms.
+  if (route.view === 'rooms') {
+    return (
+      <section className="rooms rooms-sidebar" id="rooms" aria-label="Rooms">
+        <div className="tag">
+          <span className="mono">/rooms</span>
+          {newRoomControl}
+          <span className="push-right muted">{rooms.length}</span>
+        </div>
+        <div className="sidebar-scroll">
+          <div className="sidebar-group">
+            <div className="sidebar-group-title">
+              <span>channels</span>
+              <span className="muted">{rooms.length}</span>
+            </div>
+            {!rooms.length ? (
+              <p className="muted sidebar-empty">
+                {isAdmin ? 'No rooms yet. Use + room to start a channel.' : 'No rooms yet.'}
+              </p>
+            ) : (
+              <ul className="sidebar-list">
+                {rooms.map((room) => {
+                  const threads = threadsByParent.get(room.id) || [];
+                  const chosen = route.chat === room.id;
+                  return (
+                    <li key={room.id}>
+                      <button
+                        className={'sidebar-item' + (chosen ? ' chosen' : '')}
+                        aria-current={chosen ? 'true' : undefined}
+                        onClick={() => openChatSession(room)}
+                      >
+                        <span className="sidebar-item-name">
+                          <span className="muted">#</span> {room.title}
+                        </span>
+                        <span className="sidebar-item-meta">
+                          {room.state === 'working' && <span className="live-dot" title="working" />}
+                          {room.bindings && room.bindings.length > 0 && (
+                            <span className="pill mono">{room.bindings.length}gw</span>
+                          )}
+                        </span>
+                      </button>
+                      {threads.length > 0 && (
+                        <ul className="sidebar-threads">
+                          {threads.map((thread) => {
+                            const tChosen = route.chat === thread.id;
+                            return (
+                              <li key={thread.id}>
+                                <button
+                                  className={'sidebar-item sidebar-thread' + (tChosen ? ' chosen' : '')}
+                                  aria-current={tChosen ? 'true' : undefined}
+                                  onClick={() => openChatSession(thread)}
+                                >
+                                  <span className="sidebar-item-name">↳ {thread.title}</span>
+                                  {thread.state === 'working' && <span className="live-dot" title="working" />}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          <div className="sidebar-group">
+            <div className="sidebar-group-title">
+              <span>escalations</span>
+              <span className="muted">{waitingKeys.length + escalations.length}</span>
+            </div>
+            {waitingKeys.length > 0 && (
+              <ul className="sidebar-list">
+                {waitingKeys.map((key) => (
+                  <SidebarAttentionItem key={key} itemKey={key} />
+                ))}
+              </ul>
+            )}
+            {escalations.length > 0 && (
+              <ul className="sidebar-list">
+                {escalations.map((chat) => {
+                  const chosen = route.chat === chat.id;
+                  return (
+                    <li key={chat.id}>
+                      <button
+                        className={'sidebar-item' + (chosen ? ' chosen' : '')}
+                        aria-current={chosen ? 'true' : undefined}
+                        onClick={() => openChatSession(chat)}
+                      >
+                        <span className="sidebar-item-name">{chat.title}</span>
+                        {chat.state === 'working' && <span className="live-dot" title="working" />}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {waitingKeys.length === 0 && escalations.length === 0 && (
+              <p className="muted sidebar-empty">No open escalations.</p>
+            )}
+          </div>
+
+          {directChats.length > 0 && (
+            <div className="sidebar-group">
+              <div className="sidebar-group-title">
+                <span>chats</span>
+                <span className="muted">{directChats.length}</span>
+              </div>
+              <ul className="sidebar-list">
+                {directChats.slice(0, 12).map((chat) => {
+                  const chosen = route.chat === chat.id;
+                  return (
+                    <li key={chat.id}>
+                      <button
+                        className={'sidebar-item' + (chosen ? ' chosen' : '')}
+                        aria-current={chosen ? 'true' : undefined}
+                        onClick={() => openChatSession(chat)}
+                      >
+                        <span className="sidebar-item-name">{chat.title}</span>
+                        {chat.state === 'working' && <span className="live-dot" title="working" />}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="rooms" id="rooms" aria-label="Rooms">
       <div className="tag">
-        {route.view === 'home' && <Collapse name="rooms" label="rooms" />}
+        <Collapse name="rooms" label="rooms" />
         <span className="mono">/rooms</span>
-        {isAdmin && (
-          <Popover.Root
-            open={newRoomOpen}
-            onOpenChange={(next) => {
-              setNewRoomOpen(next);
-              if (next) setRoomError('');
-            }}
-          >
-            <Popover.Trigger disabled={creating}>new room</Popover.Trigger>
-            <NewRoom
-              pools={chatPools}
-              defaultPool={defaultPool}
-              onCreate={(opts) => void createRoom(opts)}
-              busy={creating}
-              error={roomError}
-            />
-          </Popover.Root>
-        )}
+        {newRoomControl}
+        <button onClick={() => navigate('rooms')}>workspace ▸</button>
         <span className="push-right muted">{rooms.length}</span>
       </div>
       {!collapsed && (
@@ -541,6 +770,24 @@ export function Rooms() {
     </section>
   );
 }
+
+const SidebarAttentionItem = memo(function SidebarAttentionItem({ itemKey }: { itemKey: string }) {
+  const item = useAtomValue(useMemo(() => attention.entity(itemKey), [itemKey]));
+  if (!item) return null;
+  return (
+    <li>
+      <button
+        className="sidebar-item sidebar-escalation"
+        onClick={() => void discuss(item)}
+        title={`Discuss ${item.ref || item.id}: ${item.title}`}
+      >
+        <span className="sidebar-item-name">
+          <span className="warn">!</span> {item.ref || item.id} · {item.title}
+        </span>
+      </button>
+    </li>
+  );
+});
 
 function RoomRows({
   room,

@@ -119,7 +119,13 @@ function Desk() {
 
   return (
     <div
-      className={['desk', keyboard && 'keyboard', hidden && 'chat-hidden', chatOpen && 'chat-open']
+      className={[
+        'desk',
+        route.view === 'rooms' && 'rooms-mode',
+        keyboard && 'keyboard',
+        hidden && 'chat-hidden',
+        chatOpen && 'chat-open',
+      ]
         .filter(Boolean)
         .join(' ')}
       data-phone={phoneTab}

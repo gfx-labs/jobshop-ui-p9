@@ -94,6 +94,8 @@ export function Chat({ onHide }: { onHide: () => void }) {
   const [gatewaysOpen, setGatewaysOpen] = useState(false);
   const [gatewayError, setGatewayError] = useState('');
   const [roomError, setRoomError] = useState('');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [forkAnchor, setForkAnchor] = useState<ThreadAnchor | null>(null);
   const [noReply, setNoReply] = useState(false);
@@ -611,19 +613,15 @@ export function Chat({ onHide }: { onHide: () => void }) {
           hide
         </button>
       </div>
-      {openRooms.length > 0 && (
-        <nav
-          className="tag gap-2u text-small px-rail"
-          aria-label="Room channels"
-          style={{ background: 'var(--paper)', borderBottomColor: 'var(--rule)' }}
-        >
+      {route.view !== 'rooms' && openRooms.length > 0 && (
+        <nav className="room-strip" aria-label="Room channels">
           {openRooms.map((room) => {
             const chosen = !creating && activeRoomId === room.id;
             const gw = room.bindings?.length || 0;
             return (
               <button
                 key={room.id}
-                className={chosen ? 'chosen mono' : 'mono'}
+                className={'room-pill mono' + (chosen ? ' chosen' : '')}
                 aria-current={chosen ? 'true' : undefined}
                 onClick={() => select(room)}
                 title={
@@ -632,9 +630,9 @@ export function Chat({ onHide }: { onHide: () => void }) {
                     : room.title
                 }
               >
-                # {room.title}
-                {room.state === 'working' ? ' ●' : ''}
-                {gw > 0 ? ` [${gw}]` : ''}
+                <span className="muted">#</span> {room.title}
+                {room.state === 'working' && <span className="live-dot" aria-hidden="true" />}
+                {gw > 0 && <span className="pill">{gw}gw</span>}
               </button>
             );
           })}
@@ -642,127 +640,231 @@ export function Chat({ onHide }: { onHide: () => void }) {
             activeRoomThreads.map((thread) => (
               <button
                 key={thread.id}
-                className={active?.id === thread.id ? 'chosen muted' : 'muted'}
+                className={'room-pill room-pill-thread' + (active?.id === thread.id ? ' chosen' : '')}
                 onClick={() => select(thread)}
                 title={`Thread in # ${parentRoom?.title || active?.title || 'room'}`}
               >
                 ↳ {thread.title}
-                {thread.state === 'working' ? ' ●' : ''}
+                {thread.state === 'working' && <span className="live-dot" aria-hidden="true" />}
               </button>
             ))}
         </nav>
       )}
       {active && !creating && (
-        <div className="tag gap-[6px] text-compact px-rail" role="toolbar" aria-label="Chat actions">
-          <div className="flex flex-wrap gap-4u [&>button]:py-2u [&>button]:px-0">
+        <div className="chat-subbar" role="toolbar" aria-label="Chat actions">
+          <div className="chat-subbar-left">
             {parentRoom && (
-              <button onClick={() => select(parentRoom)} title="Back to parent room">
+              <button className="meta-chip" onClick={() => select(parentRoom)} title="Back to parent room">
                 ← # {parentRoom.title}
               </button>
             )}
             {active.pool && (
-              <span className="mono muted py-2u" title="Chat pool">
-                pool: {active.pool}
+              <span className="meta-chip mono muted" title="Agent pool">
+                @{active.pool}
               </span>
             )}
-            {active.room && (
-              <>
-                {isAdmin ? (
-                  <>
-                    <button
-                      disabled={sending || active.state === 'archived'}
-                      onClick={() => void toggleReplyMode()}
-                      title="Toggle room agent reply mode (@mention vs always)"
-                    >
-                      mode: {active.reply_mode === 'mention' ? '@mention' : 'always'}
-                    </button>
-                    <button
-                      disabled={sending || active.state === 'archived'}
-                      onClick={() => setPromptOpen(true)}
-                      title={active.prompt ? 'Edit room prompt' : 'Set room-specific prompt'}
-                    >
-                      {active.prompt ? 'prompt*' : 'prompt'}
-                    </button>
-                  </>
-                ) : (
-                  <span className="muted py-2u" title="Room reply mode (admin only)">
-                    mode: {active.reply_mode === 'mention' ? '@mention' : 'always'}
-                  </span>
-                )}
+            {active.room &&
+              (isAdmin ? (
                 <button
-                  disabled={sending}
-                  onClick={() => {
-                    setGatewayError('');
-                    setGatewaysOpen(true);
-                  }}
-                  title={
-                    isAdmin
-                      ? 'Manage connected external gateways for this room'
-                      : 'View connected external gateways for this room'
-                  }
-                >
-                  {active.bindings?.length ? `gateways (${active.bindings.length})` : 'gateways'}
-                </button>
-              </>
-            )}
-            {(!active.room || isAdmin) && (
-              <>
-                <button disabled={sending} onClick={() => void manage('rename')}>
-                  rename
-                </button>
-                <button
-                  title="Close this chat without resolving its ticket"
+                  className="meta-chip muted"
                   disabled={sending || active.state === 'archived'}
-                  onClick={() => void manage('archive')}
+                  onClick={() => void toggleReplyMode()}
+                  title="Reply mode: click to switch between @mention and always"
                 >
-                  {chatType(active) === 'chat' || chatType(active) === 'room' || chatType(active) === 'thread'
-                    ? 'archive'
-                    : 'close'}
+                  {active.reply_mode === 'mention' ? '@mention' : 'always'}
                 </button>
-              </>
+              ) : (
+                <span className="meta-chip muted" title="Room reply mode (admin only)">
+                  {active.reply_mode === 'mention' ? '@mention' : 'always'}
+                </span>
+              ))}
+            {active.room && (active.bindings?.length || 0) > 0 && (
+              <button
+                className="meta-chip mono muted"
+                disabled={sending}
+                onClick={() => {
+                  setGatewayError('');
+                  setGatewaysOpen(true);
+                }}
+                title="Connected external gateways"
+              >
+                {active.bindings!.length} gw
+              </button>
+            )}
+          </div>
+          <div className="chat-subbar-right">
+            {activity === 'working' && <span className="live-dot" aria-hidden="true" />}
+            <output className={'chat-state' + (activity === 'working' ? ' working' : '')}>
+              {active.state === 'archived' ? 'archived' : connection === 'reconnecting' ? 'reconnecting' : activity}
+            </output>
+            {activity === 'working' && (
+              <button
+                className="icon-btn"
+                onClick={() => void stop()}
+                title="Stop current turn (Esc)"
+                aria-label="Stop turn"
+              >
+                ■
+              </button>
             )}
             {chatType(active) === 'escalation' && (
-              <>
-                <button
-                  title="Resolve the escalation and close its chat"
-                  disabled={sending || active.state === 'archived'}
-                  onClick={() => void manage('resolve')}
-                >
-                  resolve
-                </button>
-                <button
-                  title="Keep this conversation as a named chat without resolving the escalation"
-                  disabled={sending || active.state === 'archived'}
-                  onClick={() => void manage('convert')}
-                >
-                  convert
-                </button>
-              </>
+              <button
+                className="meta-chip resolve-btn"
+                title="Resolve the escalation and close its chat"
+                disabled={sending || active.state === 'archived'}
+                onClick={() => void manage('resolve')}
+              >
+                resolve
+              </button>
             )}
-            <button onClick={() => void stop()}>stop</button>
-            <button
-              onClick={() => {
-                const ref = window.prompt('Attach ticket, PR or session reference');
-                if (ref) attach([ref]);
-              }}
-            >
-              attach
-            </button>
-            <button
-              onClick={() =>
-                window.open(
-                  client.url('api/session/' + encodeURIComponent(active.id) + '/journal'),
-                  '_blank',
-                  'noopener',
-                )
-              }
-            >
-              journal
-            </button>
+            {active.room && (
+              <Popover.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
+                <Popover.Trigger
+                  className="icon-btn"
+                  disabled={sending}
+                  title="Room settings"
+                  aria-label="Room settings"
+                >
+                  ⚙
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Positioner side="bottom" align="end" sideOffset={4} collisionPadding={8} className="z-20">
+                    <Popover.Popup className="menu-popover">
+                      {isAdmin && (
+                        <>
+                          <button
+                            className="menu-item"
+                            disabled={sending || active.state === 'archived'}
+                            onClick={() => {
+                              setSettingsOpen(false);
+                              void toggleReplyMode();
+                            }}
+                          >
+                            <span>reply mode</span>
+                            <span className="mono muted">
+                              {active.reply_mode === 'mention' ? '@mention' : 'always'}
+                            </span>
+                          </button>
+                          <button
+                            className="menu-item"
+                            disabled={sending || active.state === 'archived'}
+                            onClick={() => {
+                              setSettingsOpen(false);
+                              setPromptOpen(true);
+                            }}
+                          >
+                            <span>room prompt</span>
+                            <span className="muted">{active.prompt ? 'set' : 'none'}</span>
+                          </button>
+                        </>
+                      )}
+                      <button
+                        className="menu-item"
+                        disabled={sending}
+                        onClick={() => {
+                          setSettingsOpen(false);
+                          setGatewayError('');
+                          setGatewaysOpen(true);
+                        }}
+                      >
+                        <span>gateways</span>
+                        <span className="mono muted">{active.bindings?.length || 0}</span>
+                      </button>
+                    </Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
+            )}
+            <Popover.Root open={moreOpen} onOpenChange={setMoreOpen}>
+              <Popover.Trigger
+                className="icon-btn"
+                disabled={sending}
+                title="More chat actions"
+                aria-label="More chat actions"
+              >
+                ⋯
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner side="bottom" align="end" sideOffset={4} collisionPadding={8} className="z-20">
+                  <Popover.Popup className="menu-popover">
+                    <button
+                      className="menu-item"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        const ref = window.prompt('Attach ticket, PR or session reference');
+                        if (ref) attach([ref]);
+                      }}
+                    >
+                      <span>attach reference…</span>
+                    </button>
+                    <button
+                      className="menu-item"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        window.open(
+                          client.url('api/session/' + encodeURIComponent(active.id) + '/journal'),
+                          '_blank',
+                          'noopener',
+                        );
+                      }}
+                    >
+                      <span>open journal ↗</span>
+                    </button>
+                    <button
+                      className="menu-item"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        void stop();
+                      }}
+                    >
+                      <span>stop turn</span>
+                    </button>
+                    {chatType(active) === 'escalation' && (
+                      <button
+                        className="menu-item"
+                        disabled={sending || active.state === 'archived'}
+                        onClick={() => {
+                          setMoreOpen(false);
+                          void manage('convert');
+                        }}
+                      >
+                        <span>convert to chat…</span>
+                      </button>
+                    )}
+                    {(!active.room || isAdmin) && (
+                      <>
+                        <div className="menu-sep" />
+                        <button
+                          className="menu-item"
+                          disabled={sending}
+                          onClick={() => {
+                            setMoreOpen(false);
+                            void manage('rename');
+                          }}
+                        >
+                          <span>rename…</span>
+                        </button>
+                        <button
+                          className="menu-item warn"
+                          disabled={sending || active.state === 'archived'}
+                          onClick={() => {
+                            setMoreOpen(false);
+                            void manage('archive');
+                          }}
+                        >
+                          <span>
+                            {chatType(active) === 'chat' || chatType(active) === 'room' || chatType(active) === 'thread'
+                              ? 'archive'
+                              : 'close'}
+                          </span>
+                        </button>
+                      </>
+                    )}
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
           </div>
-          <output className={'chat-state ml-auto text-small' + (activity === 'working' ? ' text-ink bg-hi' : '')}>
-            {active.state === 'archived' ? 'archived' : connection === 'reconnecting' ? 'reconnecting' : activity}
-          </output>
         </div>
       )}
       <div className="transcript" ref={setTranscript} aria-live="polite" aria-label="Chat transcript">
@@ -790,39 +892,41 @@ export function Chat({ onHide }: { onHide: () => void }) {
               </p>
             )}
             {!active && (
-              <div className="flex flex-col gap-3u text-compact">
-                <div className="flex items-baseline gap-2u">
-                  <strong className="mono">/rooms</strong>
+              <div className="chat-empty">
+                <div className="chat-empty-header">
+                  <strong className="mono">rooms</strong>
                   <span className="muted text-small">{openRooms.length}</span>
                   {isAdmin && (
-                    <button className="ml-auto text-small" disabled={sending} onClick={() => setRoomOpen(true)}>
-                      new room
+                    <button
+                      className="ml-auto text-small meta-chip"
+                      disabled={sending}
+                      onClick={() => setRoomOpen(true)}
+                    >
+                      + new room
                     </button>
                   )}
                 </div>
                 {openRooms.length > 0 ? (
-                  <ul className="rows m-0">
+                  <ul className="chat-empty-list">
                     {openRooms.map((room) => {
                       const threads = threadsByRoom.get(room.id) || [];
                       return (
-                        <li key={room.id} className="py-1u">
-                          <div className="flex flex-wrap items-baseline gap-2u">
-                            <button className="p-0 text-left" onClick={() => select(room)}>
-                              <b># {room.title}</b>
-                              {room.state === 'working' ? ' ●' : ''}
+                        <li key={room.id} className="chat-empty-card">
+                          <div className="flex flex-wrap items-center gap-2u">
+                            <button className="chat-empty-title" onClick={() => select(room)}>
+                              <span className="muted">#</span> {room.title}
+                              {room.state === 'working' && <span className="live-dot" aria-hidden="true" />}
                             </button>
-                            {room.pool && <span className="mono text-small muted">{room.pool}</span>}
+                            {room.pool && <span className="mono text-small muted">@{room.pool}</span>}
                             {room.bindings && room.bindings.length > 0 && (
-                              <span className="mono text-small muted">
-                                [{room.bindings.map((b) => b.gateway).join(', ')}]
-                              </span>
+                              <span className="pill mono">{room.bindings.map((b) => b.gateway).join(', ')}</span>
                             )}
                             <span className="ml-auto text-small muted">
                               {room.reply_mode === 'mention' ? '@mention' : 'always'}
                             </span>
                           </div>
                           {threads.length > 0 && (
-                            <ul className="list-none m-0 pl-4u">
+                            <ul className="list-none m-0 pt-2u pl-4u flex flex-col gap-1u">
                               {threads.map((thread) => (
                                 <li key={thread.id}>
                                   <button className="p-0 text-left text-small muted" onClick={() => select(thread)}>
@@ -846,13 +950,13 @@ export function Chat({ onHide }: { onHide: () => void }) {
                 )}
                 {recentChats.length > 0 && (
                   <>
-                    <div className="flex items-baseline gap-2u pt-2u border-t border-rule">
-                      <strong className="mono muted">chats</strong>
+                    <div className="chat-empty-header pt-3u border-t border-rule">
+                      <strong className="mono muted">recent chats</strong>
                       <span className="muted text-small">{recentChats.length}</span>
                     </div>
-                    <ul className="rows m-0">
+                    <ul className="chat-empty-list">
                       {recentChats.slice(0, 8).map((chat) => (
-                        <li key={chat.id} className="py-1u flex items-baseline gap-2u">
+                        <li key={chat.id} className="chat-empty-row">
                           <button className="p-0 text-left truncate" onClick={() => select(chat)}>
                             {chat.title}
                             {chat.state === 'working' ? ' ●' : ''}
@@ -871,6 +975,7 @@ export function Chat({ onHide }: { onHide: () => void }) {
                 frames={frames}
                 viewport={transcript}
                 pending={pending}
+                agent={active.pool || 'agent'}
                 phase={phase}
                 threads={childThreads}
                 onOlder={prepend}
@@ -901,140 +1006,142 @@ export function Chat({ onHide }: { onHide: () => void }) {
           void send();
         }}
       >
-        <input
-          type="file"
-          hidden
-          multiple
-          ref={fileInput}
-          aria-label="Attach files"
-          accept="image/png,image/jpeg,image/gif,text/*,.txt,.md,.json,.yaml,.yml,.log,.csv,.xml"
-          onChange={() => {
-            const files = Array.from(fileInput.current?.files || []);
-            if (fileInput.current) fileInput.current.value = '';
-            void addFiles(files);
-          }}
-        />
-        <div className="flex flex-wrap items-center gap-x-4u gap-y-2u text-small [&>button]:py-2u [&>button]:px-0">
-          <button
-            type="button"
-            title="Attach images or text files"
-            disabled={disabledAttach}
-            onClick={() => fileInput.current?.click()}
-          >
-            attach
-          </button>
-          <button
-            type="button"
-            title="Paste text as a document"
-            disabled={disabledAttach}
-            onClick={() => setPasteOpen(true)}
-          >
-            paste
-          </button>
-          {active?.room && active.reply_mode === 'mention' && (
-            <button
-              type="button"
-              className={forceReply ? 'chosen' : undefined}
-              aria-pressed={forceReply}
-              disabled={disabledAttach}
-              title="Wake the agent without typing @agent"
-              onClick={() => setForceReply((v) => !v)}
-            >
-              {forceReply ? 'asking agent' : 'ask agent'}
-            </button>
-          )}
-          {active?.room && active.reply_mode !== 'mention' && (
-            <button
-              type="button"
-              className={noReply ? 'chosen' : undefined}
-              aria-pressed={noReply}
-              disabled={disabledAttach}
-              title="Post a human-only note without waking the agent"
-              onClick={() => setNoReply((v) => !v)}
-            >
-              {noReply ? 'note only' : 'note'}
-            </button>
-          )}
-        </div>
-        {attachments.length > 0 && (
-          <ul
-            className="flex flex-wrap gap-[6px] max-h-[180px] overflow-auto py-2u px-0 m-0 list-none"
-            aria-label="Message attachments"
-          >
-            {attachments.map((item, i) => (
-              <li
-                key={item.preview || item.file.name + i}
-                className="flex items-center gap-[6px] max-w-full py-2u px-[6px] border border-column"
-              >
-                {item.preview && (
-                  <img className="w-[48px] h-[48px] object-contain" src={item.preview} alt={item.file.name} />
-                )}
-                <span className="wrap-anywhere min-w-0 text-small">
-                  {item.file.name}
-                  <small className="block text-muted text-[11px]">
-                    {Math.max(1, Math.ceil(item.file.size / 1024))} KiB · {item.preview ? 'image' : 'read on demand'}
-                  </small>
-                </span>
-                <button
-                  type="button"
-                  disabled={sending}
-                  aria-label={'Remove attachment ' + item.file.name}
-                  onClick={() => removeAttachment(item)}
-                >
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {adding > 0 && <output>Preparing attachments…</output>}
-        {refs.length > 0 && (
-          <div className="context">
-            Attached work:{' '}
-            {refs.map((ref) => (
-              <button
-                key={ref}
-                title="Remove attached reference"
-                aria-label={'Remove attached reference ' + ref}
-                onClick={() => setRefs((all) => all.filter((r) => r !== ref))}
-              >
-                {ref} ×
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="compose-line">
-          <textarea
-            id="chat-message"
-            aria-label={creating ? 'First message to new chat: ' + name : 'to ' + (active?.title || 'new chat')}
-            ref={composer}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={composerKey}
-            onPaste={paste}
-            placeholder={
-              creating
-                ? 'message'
-                : active?.room && active.reply_mode === 'mention'
-                  ? forceReply
-                    ? 'message room (wakes agent)'
-                    : 'message room (mention @agent or choose ask agent)'
-                  : active?.room && noReply
-                    ? 'note to room (agent will not reply)'
-                    : active
-                      ? 'message'
-                      : 'choose new or room to start'
-            }
-            disabled={sending || (!active && !creating) || (active?.state === 'archived' && !creating)}
-            rows={3}
+        <div className="composer-inner">
+          <input
+            type="file"
+            hidden
+            multiple
+            ref={fileInput}
+            aria-label="Attach files"
+            accept="image/png,image/jpeg,image/gif,text/*,.txt,.md,.json,.yaml,.yml,.log,.csv,.xml"
+            onChange={() => {
+              const files = Array.from(fileInput.current?.files || []);
+              if (fileInput.current) fileInput.current.value = '';
+              void addFiles(files);
+            }}
           />
-          <button
-            className="send"
-            type="submit"
-            disabled={sending || adding > 0 || (!text.trim() && !attachments.length)}
-          >
-            {sending ? 'sending…' : creating ? 'create & send' : 'send'}
-          </button>
+          <div className="composer-bar">
+            <button
+              type="button"
+              title="Attach images or text files"
+              disabled={disabledAttach}
+              onClick={() => fileInput.current?.click()}
+            >
+              attach
+            </button>
+            <button
+              type="button"
+              title="Paste text as a document"
+              disabled={disabledAttach}
+              onClick={() => setPasteOpen(true)}
+            >
+              paste
+            </button>
+            {active?.room && active.reply_mode === 'mention' && (
+              <button
+                type="button"
+                className={'composer-toggle' + (forceReply ? ' chosen' : '')}
+                aria-pressed={forceReply}
+                disabled={disabledAttach}
+                title="Wake the agent without typing @agent"
+                onClick={() => setForceReply((v) => !v)}
+              >
+                {forceReply ? 'asking agent' : 'ask agent'}
+              </button>
+            )}
+            {active?.room && active.reply_mode !== 'mention' && (
+              <button
+                type="button"
+                className={'composer-toggle' + (noReply ? ' chosen' : '')}
+                aria-pressed={noReply}
+                disabled={disabledAttach}
+                title="Post a human-only note without waking the agent"
+                onClick={() => setNoReply((v) => !v)}
+              >
+                {noReply ? 'note only' : 'note'}
+              </button>
+            )}
+          </div>
+          {attachments.length > 0 && (
+            <ul
+              className="flex flex-wrap gap-[6px] max-h-[180px] overflow-auto py-2u px-0 m-0 list-none"
+              aria-label="Message attachments"
+            >
+              {attachments.map((item, i) => (
+                <li
+                  key={item.preview || item.file.name + i}
+                  className="flex items-center gap-[6px] max-w-full py-2u px-[6px] border border-column"
+                >
+                  {item.preview && (
+                    <img className="w-[48px] h-[48px] object-contain" src={item.preview} alt={item.file.name} />
+                  )}
+                  <span className="wrap-anywhere min-w-0 text-small">
+                    {item.file.name}
+                    <small className="block text-muted text-[11px]">
+                      {Math.max(1, Math.ceil(item.file.size / 1024))} KiB · {item.preview ? 'image' : 'read on demand'}
+                    </small>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={sending}
+                    aria-label={'Remove attachment ' + item.file.name}
+                    onClick={() => removeAttachment(item)}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {adding > 0 && <output>Preparing attachments…</output>}
+          {refs.length > 0 && (
+            <div className="context">
+              Attached work:{' '}
+              {refs.map((ref) => (
+                <button
+                  key={ref}
+                  title="Remove attached reference"
+                  aria-label={'Remove attached reference ' + ref}
+                  onClick={() => setRefs((all) => all.filter((r) => r !== ref))}
+                >
+                  {ref} ×
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="compose-line">
+            <textarea
+              id="chat-message"
+              aria-label={creating ? 'First message to new chat: ' + name : 'to ' + (active?.title || 'new chat')}
+              ref={composer}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={composerKey}
+              onPaste={paste}
+              placeholder={
+                creating
+                  ? 'message'
+                  : active?.room && active.reply_mode === 'mention'
+                    ? forceReply
+                      ? 'message room (wakes agent)'
+                      : 'message room (mention @agent or choose ask agent)'
+                    : active?.room && noReply
+                      ? 'note to room (agent will not reply)'
+                      : active
+                        ? 'message'
+                        : 'choose new or room to start'
+              }
+              disabled={sending || (!active && !creating) || (active?.state === 'archived' && !creating)}
+              rows={2}
+            />
+            <button
+              className="send"
+              type="submit"
+              disabled={sending || adding > 0 || (!text.trim() && !attachments.length)}
+            >
+              {sending ? '…' : creating ? 'create' : 'send'}
+            </button>
+          </div>
         </div>
       </form>
       <PasteDocument
